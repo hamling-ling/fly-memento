@@ -2,7 +2,7 @@
 
 罰を覚える二輪の虫。ショウジョウバエのキノコ体を縮約した脳で、Arduino UNO Q の上を走る。前作 [fly-car](https://github.com/hamling-ling/fly-car) は接近と逃避だった。こちらはその後継で、赤（CS+）で受けた罰を、圧縮した「翌日」にも避ける。青は罰なしの安全な色（CS−）である。
 
-**English.** A two-wheel robot whose brain is a reduced fruit-fly mushroom body. The Linux side of an Arduino UNO Q reads colour and steps the neurons; the microcontroller drives the motors on D3 and D5. Red is the punished colour (CS+) and blue is the safe colour (CS−). A phone on the same network opens `http://<UNO Q>:8000/` and presses バツ. Deploy with `scripts/deploy_fly-memento.sh` and follow the run with `scripts/logs_fly-memento.sh`. The arena simulation reproduces the research result: spaced training still avoids at 72 h (PI about 70) while massed training has faded (about 45).
+**English.** A two-wheel robot whose brain is a reduced fruit-fly mushroom body. The Linux side of an Arduino UNO Q reads colour and steps the neurons; the microcontroller drives FEETECH STS3032 servos on Serial1 (D0/D1) through an FE-URT2. Red is the punished colour (CS+) and blue is the safe colour (CS−). A phone on the same network opens `http://<UNO Q>:8000/` and presses バツ. Deploy with `scripts/deploy_fly-memento.sh` and follow the run with `scripts/logs_fly-memento.sh`. The arena simulation reproduces the research result: spaced training still avoids at 72 h (PI about 70) while massed training has faded (about 45).
 
 ## 何をつないでいるか
 
@@ -21,7 +21,7 @@
 ```
 brain/     シミュレーションと実機が共有する脳。時間圧縮は引数
 sim/       1 m のアリーナ。分散・集中・εなし・振動子オフ
-robot/     UNO Q の App Lab アプリ（Python、バツ画面、D3/D5 のスケッチ）
+robot/     UNO Q の App Lab アプリ（Python、バツ画面、STS3032 のスケッチ）
 scripts/   UNO Q へ robot/ と brain/ を置き、ログを PC に残す
 docs/      数式（MODEL.md）、設計メモ、研究ログ、ポスター、アーカイブした表
 tests/     脳の決定性、状態の大きさ、バツ画面
@@ -72,11 +72,11 @@ scripts/logs_fly-memento.sh
 scripts/logs_fly-memento.sh arduino@<ホスト名>.local
 ```
 
-止まっているときは 1 秒に 1 行。色が見えている、回避している、車輪が回っているあいだは 0.1 秒ごと。罰・パルス・周・モードが変わったときも 1 行。各行は `red` と `blue`（左眼、右眼）から始まり、`punish`、`avoid`、`mbon`（3 区画）、`ARM`、`LTM`、`pulse`、`drive` が出る。`drive none` は車輪を出した項が無い。ボード上で見る場合は `arduino-app-cli app logs ~/ArduinoApps/fly-memento/ --follow --tail 30`。
+止まっているときは 1 秒に 1 行。色が見えている、回避している、車輪が回っているあいだは 0.1 秒ごと。罰、`pulse`（steps/s）、周、モードが変わったときも 1 行。各行は `red` と `blue`（左眼、右眼）から始まり、`punish`、`avoid`、`mbon`（3 区画）、`ARM`、`LTM`、`pulse`、`drive` が出る。`drive none` は車輪を出した項が無い。ボード上で見る場合は `arduino-app-cli app logs ~/ArduinoApps/fly-memento/ --follow --tail 30`。
 
 スマホは同じネットワークで `http://<UNO Q のアドレス>:8000/` を開く。ページは Python 標準ライブラリが出している。起動ログに `バツ画面  http://<この機械のアドレス>:8000/` と出る。App Lab の web_ui ブリックは使っていない。脳と同じプロセスにある方が、ボタン1個には短い。
 
-リポジトリごとボードに置いて App Lab で `robot/` を開いても動く。そのときは `brain/` を `robot/` の隣に残す。スクリプトで置く場合は、隣ではなく `python/brain` に入る。カメラは fly-car と同じく Linux 側。マイコンのスケッチは右車輪 D3、左車輪 D5 だけで、顔の LED はまだ無い。
+リポジトリごとボードに置いて App Lab で `robot/` を開いても動く。そのときは `brain/` を `robot/` の隣に残す。スクリプトで置く場合は、隣ではなく `python/brain` に入る。カメラは fly-car と同じく Linux 側。マイコンのスケッチは STS3032（右 ID 1、左 ID 2、Serial1 の D0/D1）だけで、顔の LED はまだ無い。
 
 ボードが無くても、車輪を送らずに画面だけ確認できる。
 
@@ -98,7 +98,7 @@ python3 robot/python/main.py --dry
 
 圧縮を 1 に戻すと、上の 4 秒は 20 秒、3 秒は 15 秒、4.8 分は 24 分になる。生物時間は変わらない。
 
-車輪の m/s からパルスへの倍率は fly-car のままである。床で計り直していない。死角（前進 13 未満）は切ってある。シミュレーションの暗いバイアス 0.35 は実機では切ってある（`EXPLORE_BIAS = 0`）。fly-car と同じく、色が無いときは止る。その前進が要るときだけ 0.35 に戻す。
+車輪の m/s から steps/s への倍率は fly-car の STS3032 換算（車輪径 60 mm、4096 steps/rev、上限 7000）である。床で計り直していない。FM90 の死角（前進 13 未満、後退シフト 36）は切ってある。シミュレーションの暗いバイアス 0.35 は実機では切ってある（`EXPLORE_BIAS = 0`）。fly-car と同じく、色が無いときは止る。その前進が要るときだけ 0.35 に戻す。
 
 バンパは付けていない。罰は画面のバツだけである。D2 は空いている。
 

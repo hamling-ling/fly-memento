@@ -147,10 +147,10 @@ def test_green_and_yellow_are_not_conditioned_colours():
 
 
 def test_owner_noise_plus_the_arena_bias_is_the_creep():
-    """The board log was this pair: wheel about 0.022 / 0.025, pulse 18 / 20.
+    """Ungated, these fractions are about 0.022 and 0.026 m/s.
 
-    The fractions in the log are already rounded to 0.01. Ungated, with the
-    arena bias left on, they land on that pulse. The robot now gates them
+    On the FM90 map that was pulse 18 / 20. The STS3032 map is linear
+    steps/s of the same speeds: 482 and 561. The robot gates the fractions
     and passes bias 0, which the next test checks.
     """
     raw_l = pn_code([0.01, 0.00], [CS_PLUS_HUE, CS_MINUS_HUE])
@@ -158,8 +158,8 @@ def test_owner_noise_plus_the_arena_bias_is_the_creep():
     left, right = wheel_speeds(raw_l, raw_r, 0.0, 0.0)
     pulse_r, pulse_l = wheel_pulses(left, right)
     assert round(right, 3) == 0.022
-    assert pulse_r == 18
-    assert pulse_l >= 18
+    assert pulse_r == 482
+    assert pulse_l == 561
 
 
 def test_noise_fractions_do_not_reach_the_brain_or_the_wheels():
@@ -177,11 +177,12 @@ def test_no_target_holds_the_wheels():
     dark = np.zeros(10, np.float32)
     held = wheel_speeds(dark, dark, 0.0, 0.0, bias=0.0)
     assert held == (0.0, 0.0)
-    # The arena cruise is what made an empty scene pulse 17.
+    # The arena cruise is 0.35 * 0.06 m/s. On the STS3032 map that is 456
+    # steps/s. The FM90 map sent the same creep as pulse 17.
     creep = wheel_speeds(dark, dark, 0.0, 0.0)
     assert abs(creep[0] - WHEEL_BIAS * VMAX) < 1e-9
     assert abs(creep[1] - WHEEL_BIAS * VMAX) < 1e-9
-    assert wheel_pulses(*creep) == (17, 17)
+    assert wheel_pulses(*creep) == (456, 456)
     step = make_brain(0).step(dark, dark, 0.02, bias=0.0)
     speeds = settle_speeds(step.wheel_left, step.wheel_right, WHEEL_STOP_MPS)
     assert speeds == (0.0, 0.0)
@@ -189,7 +190,8 @@ def test_no_target_holds_the_wheels():
 
 
 def test_a_real_target_still_approaches_and_avoids():
-    # 0.2 of each eye is past the fraction floor and past the motor dead zone.
+    # 0.2 of each eye is past the fraction floor. The motor map no longer
+    # drops a command for being under a pulse dead zone.
     left, right = pn_from_fractions({"red_l": 0.2, "red_r": 0.2, "blue_l": 0.0, "blue_r": 0.0})
     plain = wheel_speeds(left, right, 0.0, 0.0, bias=0.0)
     turned = wheel_speeds(left, right, 0.4, 0.0, bias=0.0)
@@ -202,12 +204,15 @@ def test_a_real_target_still_approaches_and_avoids():
     assert drive_name(left, right, 0.4, 0.0, 0.0) == "avoid"
 
 
-def test_deadband_drops_a_twitch_and_keeps_a_cruise():
-    assert wheel_pulses(0.01, 0.01) == (0, 0)
-    right, left = wheel_pulses(0.06, 0.06)
-    assert right > 0 and left > 0
-    right, left = wheel_pulses(-0.06, 0.06)
-    assert right > 0 and left < 0
+def test_steps_are_linear_and_have_no_deadband():
+    # 0.01 m/s was pulse 8 on the FM90 map and was dropped (forward start 13).
+    # 60 mm and 4096 steps/rev send it as 217 steps/s, both ways.
+    assert wheel_pulses(0.0, 0.0) == (0, 0)
+    assert wheel_pulses(0.01, 0.01) == (217, 217)
+    assert wheel_pulses(0.06, 0.06) == (1304, 1304)
+    # Arguments are (v_left, v_right). The pair comes back (right, left).
+    assert wheel_pulses(-0.06, 0.06) == (1304, -1304)
+    assert wheel_pulses(-1.0, 1.0) == (7000, -7000)
 
 
 def test_punish_page_sets_a_shock_and_the_switches():

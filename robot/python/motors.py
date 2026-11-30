@@ -1,6 +1,14 @@
-"""Wheel commands. The sketch receives ``setMotorSpeed(right, left)``."""
+"""Wheel commands. The sketch receives ``setMotorSpeed(right, left)`` in steps/s."""
 
 from __future__ import annotations
+
+from pulse import MAX_STEPS
+
+
+def _clip(right: int, left: int) -> tuple[int, int]:
+    right = max(-MAX_STEPS, min(MAX_STEPS, int(right)))
+    left = max(-MAX_STEPS, min(MAX_STEPS, int(left)))
+    return right, left
 
 
 class ListMotors:
@@ -10,7 +18,7 @@ class ListMotors:
         self.commands: list[tuple[int, int]] = []
 
     def send(self, right: int, left: int):
-        pair = (int(right), int(left))
+        pair = _clip(right, left)
         self.commands.append(pair)
         return pair
 
@@ -26,7 +34,7 @@ class BridgeMotors:
         self._error = None
 
     def send(self, right: int, left: int):
-        pair = (int(right), int(left))
+        pair = _clip(right, left)
         try:
             self._bridge.call("setMotorSpeed", pair[0], pair[1])
         except Exception as exc:

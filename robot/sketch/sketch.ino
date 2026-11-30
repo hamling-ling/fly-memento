@@ -1,4 +1,5 @@
-// 車輪だけ。右 D3、左 D5。罰ボタンは Linux 側のウェブ画面にある。
+// 車輪だけ。STS3032 を Serial1（D0/D1）のサーボバスで回す。
+// 罰ボタンは Linux 側のウェブ画面にある。
 
 #include <Arduino_RouterBridge.h>
 
