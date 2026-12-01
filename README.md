@@ -53,7 +53,7 @@ scripts/deploy_fly-memento.sh
 - スケッチを必ず作り直すとき: `--rebuild`（`app.yaml` と `sketch/` が前回と違うときもキャッシュを消す）
 - SSH せずに、送る中身とスケッチのハッシュだけ見るとき: `--dry-run`
 
-スクリプトはアプリを止めて、`robot/`（`app.yaml`、`python/`、`sketch/`、`assets/`）をコピーし、共有の `brain/` を `python/brain` に置いてから起動する。App Lab はアプリの `python/` を import パスに入れるので、ボード上の `import brain` はそこを読む。Python だけの更新では `.cache` を残し、仮想環境とコンパイル済みのスケッチを次の起動が使う。
+スクリプトは、ボードの `~/ArduinoApps/` にあるアプリを順に `arduino-app-cli app stop` で止める。fly-memento 自身に加え、動いたままの fly-car などもここで降りる。続けて、ラベル `cc.arduino.app.path` のコンテナを消してから、`robot/`（`app.yaml`、`python/`、`sketch/`、`assets/`）をコピーし、共有の `brain/` を `python/brain` に置いて起動する。記憶の `~/fly-memento-data/` は消さない。App Lab はアプリの `python/` を import パスに入れるので、ボード上の `import brain` はそこを読む。Python だけの更新では `.cache` を残し、仮想環境とコンパイル済みのスケッチを次の起動が使う。
 
 手で起動・停止するときは SSH で入る。起動コマンドはシェルに戻る。
 

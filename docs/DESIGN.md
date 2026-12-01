@@ -63,7 +63,7 @@ fly-memento の設計メモ。式の出典と、測っていない定数の置�
 
 ### 配置とログ
 
-PC からボードへ SSH の鍵で入れる。ボード側は Debian の Arduino UNO Q で、`arduino-app-cli` と Docker が入っている。送り先の初期値は `arduino@uno-q-1.local`、置き場所は `~/ArduinoApps/fly-memento`。`scripts/deploy_fly-memento.sh` がアプリを止めて、`robot/`（`app.yaml`、`python/`、`sketch/`、`assets/`）をコピーし、`brain/` を `python/brain` に置いてから起動する。`app.yaml` と `sketch/` が前回の `~/ArduinoApps/fly-memento/.sketch-hash` と同じなら `.cache` を残す。スケッチを作り直すときは `--rebuild`。SSH せずに中身だけ見るときは `--dry-run`。
+PC からボードへ SSH の鍵で入れる。ボード側は Debian の Arduino UNO Q で、`arduino-app-cli` と Docker が入っている。送り先の初期値は `arduino@uno-q-1.local`、置き場所は `~/ArduinoApps/fly-memento`。`scripts/deploy_fly-memento.sh` が `~/ArduinoApps/` の各アプリを止めて App Lab のコンテナを消し、`robot/`（`app.yaml`、`python/`、`sketch/`、`assets/`）をコピーし、`brain/` を `python/brain` に置いてから起動する。`app.yaml` と `sketch/` が前回の `~/ArduinoApps/fly-memento/.sketch-hash` と同じなら `.cache` を残す。スケッチを作り直すときは `--rebuild`。SSH せずに中身だけ見るときは `--dry-run`。
 
 ```bash
 scripts/deploy_fly-memento.sh

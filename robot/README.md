@@ -14,7 +14,7 @@ scripts/deploy_fly-memento.sh
 - スケッチを必ず作り直すとき: `--rebuild`
 - 送るファイルとハッシュだけ見るとき: `--dry-run`（SSH しない）
 
-ボード上の置き場所は `~/ArduinoApps/fly-memento`。`brain/` は `python/brain` に同梱する。アプリだけでは `brain` を import できないためである。Python だけの更新では `.cache` を残し、`app.yaml` か `sketch/` が `~/ArduinoApps/fly-memento/.sketch-hash` と違うとき、または `--rebuild` のときはキャッシュを消してコンパイルする。
+ボード上の置き場所は `~/ArduinoApps/fly-memento`。配置の最初に、`~/ArduinoApps/` の各アプリを `arduino-app-cli app stop` で止め、ラベル `cc.arduino.app.path` のコンテナを消す。fly-car が動いたままでも、fly-memento を起動する前に降りる。`~/fly-memento-data/` の記憶は触らない。`brain/` は `python/brain` に同梱する。アプリだけでは `brain` を import できないためである。Python だけの更新では `.cache` を残し、`app.yaml` か `sketch/` が `~/ArduinoApps/fly-memento/.sketch-hash` と違うとき、または `--rebuild` のときはキャッシュを消してコンパイルする。
 
 手で起動・停止するときは SSH で入る。
 
