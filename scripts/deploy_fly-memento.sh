@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stop fly-memento on the Uno Q, copy this tree, and start it again.
+# Stop every app running on the Uno Q, copy this tree, and start fly-memento.
 #
 # Python and python/brain are bind-mounted at /app, so a Python-only
 # copy runs on the next start. app.yaml and sketch/ are hashed. When
@@ -11,7 +11,10 @@
 # keeps the cache: the last deploy already compiled this sketch.
 # app start refuses while a container for this app is still running,
 # and app stop can report success after resetting the microcontroller
-# with that container left up. Remove it before start.
+# with that container left up. Remove it before start. The stop and
+# container removal cover every app under ~/ArduinoApps, so a leftover
+# fly-car (or any other App Lab app) cannot hold the board when
+# fly-memento starts. Learned memories stay in ~/fly-memento-data.
 #
 #   scripts/deploy_fly-memento.sh
 #   scripts/deploy_fly-memento.sh --rebuild
@@ -149,8 +152,23 @@ board() {
   "${ssh[@]}" "$host" "$1"
 }
 
-echo "stop ${host}:~/${remote}"
-board "arduino-app-cli app stop ~/${remote}" || true
+# Same stop as fly-car scripts/deploy_flycar_q.sh (4593244): every
+# directory under ~/ArduinoApps, then every container labeled as an
+# App Lab app. This includes fly-memento itself. --dry-run prints the
+# remote commands and does not open SSH, so it cannot name the apps
+# that happen to be running on the board.
+echo "stop any running app on ${host}"
+stop_running=$(cat <<'EOF'
+for app in "$HOME"/ArduinoApps/*/; do
+  [ -d "$app" ] || continue
+  app=${app%/}
+  echo "stop ${app}"
+  arduino-app-cli app stop "${app}" || true
+done
+docker ps -aq --filter label=cc.arduino.app.path | xargs -r docker rm -f || true
+EOF
+)
+board "$stop_running" || true
 
 robot_bytes=$(wc -c < "$work/robot.tar" | tr -d ' ')
 echo "copy robot/ (${robot_bytes} bytes)"

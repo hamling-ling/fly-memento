@@ -1,6 +1,6 @@
 # 実機アプリ（Arduino UNO Q）
 
-Linux 側がカメラと脳とバツ画面、マイコン側が車輪。学習の手順は下と、リポジトリ直下の README にある。
+Linux 側がカメラと脳とバツ画面、マイコン側が FEETECH STS3032（右 ID 1、左 ID 2）。バスは Serial1（D0/D1）と FE-URT2。ログの `pulse` は steps/s である。学習の手順は下と、リポジトリ直下の README にある。
 
 ## 動かし方
 
@@ -14,7 +14,7 @@ scripts/deploy_fly-memento.sh
 - スケッチを必ず作り直すとき: `--rebuild`
 - 送るファイルとハッシュだけ見るとき: `--dry-run`（SSH しない）
 
-ボード上の置き場所は `~/ArduinoApps/fly-memento`。`brain/` は `python/brain` に同梱する。アプリだけでは `brain` を import できないためである。Python だけの更新では `.cache` を残し、`app.yaml` か `sketch/` が `~/ArduinoApps/fly-memento/.sketch-hash` と違うとき、または `--rebuild` のときはキャッシュを消してコンパイルする。
+ボード上の置き場所は `~/ArduinoApps/fly-memento`。配置の最初に、`~/ArduinoApps/` の各アプリを `arduino-app-cli app stop` で止め、ラベル `cc.arduino.app.path` のコンテナを消す。fly-car が動いたままでも、fly-memento を起動する前に降りる。`~/fly-memento-data/` の記憶は触らない。`brain/` は `python/brain` に同梱する。アプリだけでは `brain` を import できないためである。Python だけの更新では `.cache` を残し、`app.yaml` か `sketch/` が `~/ArduinoApps/fly-memento/.sketch-hash` と違うとき、または `--rebuild` のときはキャッシュを消してコンパイルする。
 
 手で起動・停止するときは SSH で入る。
 
@@ -34,7 +34,7 @@ scripts/logs_fly-memento.sh
 
 スマホは同じネットワークから `http://<UNO Q のアドレス>:8000/` を開く。ポートは `app.yaml` の 8000。画面の「バツ」が罰である。赤が見えているあいだに押す。青は罰なし。起動ログに `バツ画面` とこのポートが出る。
 
-カメラは赤を CS+、青を CS− として数える。数え方は fly-car と同じで、門は `python/color_thresholds.json`（赤は色相 322° 以上、彩度 100、明度 120。青は 180–220°、彩度 160、明度 70）。眼の割合が `fraction_floor`（0.05）未満はログには残し、脳には渡さない。色相 0° は赤の紙ではない（このカメラの紙は 340° 付近）。色が無いときの車輪は 0 である。罰を覚えた赤が正面で両眼の回避が揃うと、車輪は前進をやめて後退し、左右の差が小さいあいだは同じ向きに曲がり続ける（最初は左）。片側だけ強いときは、その側の車輪が速くなり、色からそれる。覚えていない赤や青は、明るい方の反対の車輪が速くなって近づく。fly-car は赤が両眼を埋めたらその場で止まる。こちらは学習した回避で下がる。探索の前進が要るときは `config.py` の `EXPLORE_BIAS` を 0.35 にする。パネルが見えているのにパルスが 0 のままなら、`COLOR_GAIN` を上げる。色相 0° や 240° のパネルを数えるときは、JSON の `hue_low` か `hue_high` を広げる。
+カメラは赤を CS+、青を CS− として数える。数え方は fly-car と同じで、門は `python/color_thresholds.json`（赤は色相 322° 以上、彩度 100、明度 120。青は 180–220°、彩度 160、明度 70）。眼の割合が `fraction_floor`（0.05）未満はログには残し、脳には渡さない。色相 0° は赤の紙ではない（このカメラの紙は 340° 付近）。色が無いときの車輪は 0 である。罰を覚えた赤が正面で両眼の回避が揃うと、車輪は前進をやめて後退し、左右の差が小さいあいだは同じ向きに曲がり続ける（最初は左）。片側だけ強いときは、その側の車輪が速くなり、色からそれる。覚えていない赤や青は、明るい方の反対の車輪が速くなって近づく。fly-car は赤が両眼を埋めたらその場で止まる。こちらは学習した回避で下がる。探索の前進が要るときは `config.py` の `EXPLORE_BIAS` を 0.35 にする。パネルが見えているのに遅いときは `COLOR_GAIN` を上げる。ログの `pulse` は steps/s で、不感帯は無い。色相 0° や 240° のパネルを数えるときは、JSON の `hue_low` か `hue_high` を広げる。
 
 `No Colon In First Item Of Depfile` と出たら、スケッチのキャッシュが壊れている。`--rebuild` を付けて配置し直す。
 

@@ -4,10 +4,10 @@ fly-memento の設計メモ。式の出典と、測っていない定数の置�
 
 ## 参照したもの
 
-- **fly-car**（https://github.com/hamling-ling/fly-car ）。UNO Q の Linux 側 Python がカメラとニューロンを約 50 Hz で進め、マイコンのスケッチが車輪を回す。右 D3、左 D5。RPC は Arduino RouterBridge。車輪間隔 0.12 m、巡航の目安 0.06 m/s（`MOVE_MPS`）。膜の刻み `TICK_S` = 0.02 s、カメラの読み `COUNT_S` = 0.1 s。このリポジトリの `robot/` はその分け方を継いでいる。接近の符号（反対側の車輪が速くなる）も同じ。
+- **fly-car**（https://github.com/hamling-ling/fly-car ）。UNO Q の Linux 側 Python がカメラとニューロンを約 50 Hz で進め、マイコンのスケッチが車輪を回す。車輪は FEETECH STS3032 で、Serial1（D0/D1）から FE-URT2 を介してサーボバスへ出す。右が ID 1、左が ID 2。RPC は Arduino RouterBridge。シミュレーションの車輪間隔は 0.12 m。膜の刻み `TICK_S` = 0.02 s、カメラの読み `COUNT_S` = 0.1 s。このリポジトリの `robot/` はその分け方と、2026-11-29 の駆動層（steps/s、ID、符号）を継いでいる。接近の符号（反対側の車輪が速くなる）も同じ。こちらの車輪上限は `VMAX` の 0.06 m/s のままで、fly-car が同じサーボのあと `MOVE_MPS` を 0.225 m/s に上げた分は採らない。
 - **UNO Q**（https://docs.arduino.cc/hardware/uno-q/ ）。MCU は STM32U585、Cortex-M33、最大 160 MHz、Flash 2 MB、SRAM 786 kB、FPU。MPU は QRB2210 の A53、Debian。
 
-脳のコードは `brain/` にあり、`sim/` と `robot/` が同じクラスを呼ぶ。実機にだけあるのはカメラの色、バツと自動手順の画面、サーボのパルス、学習した脳の JSON である。
+脳のコードは `brain/` にあり、`sim/` と `robot/` が同じクラスを呼ぶ。実機にだけあるのはカメラの色、バツと自動手順の画面、サーボの steps/s、学習した脳の JSON である。
 
 ## 層
 
@@ -19,7 +19,7 @@ fly-memento の設計メモ。式の出典と、測っていない定数の置�
 | 罰 | 1 回のバツ（またはアリーナのバー）が 1 パルス。不応期は 1 生物分、適格痕跡の τ は 2 生物分。壁時計は `DEFAULT_COMPRESSION` で割る（標準 5 なら 0.2 秒と 0.4 秒）。立っている KC だけ、3 区画の S に $`\eta(1-S)`$ を足す。$`\eta = 0.13`$。周の外でも書く | — | η、τ |
 | 記憶 | S / ARM / LTM。進行中の DA は S を忘れ、溜まった LTM は S から ARM への移行を抑える。前の隙間が 10 生物分以上だった周の終わりから 10 生物分だけ LTM を書く。1 周目に隙間は無い。同じ終わりから 15 生物分、一致が ARM を消す。集中（休息 2 生物分）は疲労 $`\varphi = 1`$ で振動子を $`-0.5`$ へ。Z は COI（積）または ADD（平均） | 向きは Plaçais 2012 / Berry 2012。元の規則は `docs/behavior/xbehav.py` | 時定数すべて。kL は xbehav の 4 倍（1/20 → 1/5 /生物分）。間隔のゲートは因果的：前の隙間が 10 生物分以上だった周の終わりに、窓が開く。消去の 15 生物分は `MEMORY` に入っていない |
 | 読み出し | 重み $`w = 1 - 0.8\cdot\min(1, S+A+L)`$。回避は、目立つほど $`\sum g\,(1 - \mathrm{MBON})`$。g は正規化して約 0.21 / 0.46 / 0.33 | 区画地図 × 伝達物質の価 × MBON 結合の読み出し | 可塑的な区画をこの 3 つに限ること |
-| 車輪 | 交差した光への接近 ＋ 同側の学習回避。左右が同じ強い回避は共通の前進を消し、後退して曲がる。平均が 0.35 以上で左右差が 0.25 未満のあいだ、旋回を保持する。±0.06 m/s。シミュレーションだけ OU ノイズ。実機の探索バイアスは 0 で、0.01625 m/s 未満の車輪はパルスの前に 0 にする | fly-car の接近の符号。fly-car は赤が両眼を埋めたら止まる。こちらは学習した回避で下がる | シミュレーションのゲイン b=0.35, kA=1, kV=2.5, k_ret=1.25, k_spin=0.7。実機の `EXPLORE_BIAS` は 0。不感帯は `WHEEL_STOP_MPS` |
+| 車輪 | 交差した光への接近 ＋ 同側の学習回避。左右が同じ強い回避は共通の前進を消し、後退して曲がる。平均が 0.35 以上で左右差が 0.25 未満のあいだ、旋回を保持する。±0.06 m/s。シミュレーションだけ OU ノイズ。実機の探索バイアスは 0。速度は steps/s に直線で写し、不感帯は無い | fly-car の接近の符号。fly-car は赤が両眼を埋めたら止まる。こちらは学習した回避で下がる | シミュレーションのゲイン b=0.35, kA=1, kV=2.5, k_ret=1.25, k_spin=0.7。実機の `EXPLORE_BIAS` は 0。`WHEEL_STOP_MPS` は 0 |
 
 同梱の振動子 4 セット（`brain/sets.py`）は、111 セットの抽選そのものではない。圧縮 1 の時計で周期がおよそ 5–15 秒（生物分と同じ数値。標準の 5 では壁時計がその 1/5）、ε=0.1 で相関が約 0.95、ε=0 で相関がほぼ 0、一致の比 C(ε=0)/C(on) が約 0.3、になるように選んだ。ドーパミンは、ε=0.1 の自由走行の平均で割って正規化する。
 
@@ -58,12 +58,12 @@ fly-memento の設計メモ。式の出典と、測っていない定数の置�
 - **自動の手順。** ページは分散、集中、1 回を走らせる。長さは `PROTOCOL` の生物分を `DEFAULT_COMPRESSION` で割った壁時計である。赤の相だけ、赤が `in_view`（1 生物分）続いてから `punish_every`（1.2 生物分）ごとに罰を要求する。青は要求しない。周が開いているあいだ、つまり赤と青では、S の受動減衰とドーパミン忘却が止まる。ボタンの順は [robot/README.md](../robot/README.md)。
 - **学習の保存。** 学習した脳は JSON で `~/fly-memento-data/memories/` に残る。`FLY_MEMENTO_DATA` があれば、その下の `memories` である。ファイルは S / ARM / LTM に加え、ケニヨン細胞の配線、振動子、周の時計、疲労、罰の回数、圧縮を持つ。自動手順は「終了」で `auto-<種類>-時刻.json` を書く。同じファイルを後から読み戻せる。`scripts/deploy_fly-memento.sh` はこのディレクトリを消さない。MCU のフラッシュには書いていない。「終了」より前に電源が落ちた分は、その場で保存していない限りファイルにならない。
 - **スイッチ。** ε と振動子のオンオフはページのチェック。脳のフラグをその場で変える。
-- **マイコン。** 50 Hz で届くパルスを D3/D5 のサーボ信号にする。3 秒届かなければ止める（watchdog）。左の配線は fly-car と同じく反転。m/s → パルスの倍率は fly-car のまま、床での再計測はまだ。
-- **まだ無いもの。** バンパ（D2 は空）、LED マトリクスへの DAN 表示。
+- **マイコン。** 50 Hz で届く steps/s を、Serial1（D0/D1、1 Mbaud）から FE-URT2 経由で STS3032 の GOAL_SPEED に書く。右 ID 1、左 ID 2。スケッチが右に +1、左に −1 を掛ける。3 秒届かなければ止める（watchdog）。m/s → steps/s はキットの車輪径 60 mm と 4096 steps/rev で、床での再計測はまだ。モード 1（速度閉ループ）と ID はサーボの EEPROM に書いてある前提で、スケッチは書かない。サーボ電源は単三 4 本（6 V）を URT-2 の端子へ入れ、UNO Q の 5 V はモーター電流に使わない。UNO Q から URT-2 へは D0/D1 と 5 V、GND。URT-2 のレベル切替は 3.3 V（fly-car のベンチ手順）。
+- **まだ無いもの。** バンパ（D2 は空）。D3 と D5 は車輪に使っていない。LED マトリクスへの DAN 表示。
 
 ### 配置とログ
 
-PC からボードへ SSH の鍵で入れる。ボード側は Debian の Arduino UNO Q で、`arduino-app-cli` と Docker が入っている。送り先の初期値は `arduino@uno-q-1.local`、置き場所は `~/ArduinoApps/fly-memento`。`scripts/deploy_fly-memento.sh` がアプリを止めて、`robot/`（`app.yaml`、`python/`、`sketch/`、`assets/`）をコピーし、`brain/` を `python/brain` に置いてから起動する。`app.yaml` と `sketch/` が前回の `~/ArduinoApps/fly-memento/.sketch-hash` と同じなら `.cache` を残す。スケッチを作り直すときは `--rebuild`。SSH せずに中身だけ見るときは `--dry-run`。
+PC からボードへ SSH の鍵で入れる。ボード側は Debian の Arduino UNO Q で、`arduino-app-cli` と Docker が入っている。送り先の初期値は `arduino@uno-q-1.local`、置き場所は `~/ArduinoApps/fly-memento`。`scripts/deploy_fly-memento.sh` が `~/ArduinoApps/` の各アプリを止めて App Lab のコンテナを消し、`robot/`（`app.yaml`、`python/`、`sketch/`、`assets/`）をコピーし、`brain/` を `python/brain` に置いてから起動する。`app.yaml` と `sketch/` が前回の `~/ArduinoApps/fly-memento/.sketch-hash` と同じなら `.cache` を残す。スケッチを作り直すときは `--rebuild`。SSH せずに中身だけ見るときは `--dry-run`。
 
 ```bash
 scripts/deploy_fly-memento.sh
@@ -71,7 +71,7 @@ scripts/deploy_fly-memento.sh arduino@other.local
 scripts/logs_fly-memento.sh
 ```
 
-ログは PC の `logs/fly-memento-日時.log` に残る（`logs/` は git に入らない）。罰、MBON の 3 区画、そこから出た回避、ARM、LTM、車輪パルスが、止まっているときは 1 秒に 1 行、動いているあいだは 0.1 秒ごと。バツのページは同じ LAN の `http://<UNO Q のアドレス>:8000/`。起動ログに `バツ画面` とそのポートが出る。
+ログは PC の `logs/fly-memento-日時.log` に残る（`logs/` は git に入らない）。罰、MBON の 3 区画、そこから出た回避、ARM、LTM、車輪の steps（ログの列名は `pulse`）が、止まっているときは 1 秒に 1 行、動いているあいだは 0.1 秒ごと。バツのページは同じ LAN の `http://<UNO Q のアドレス>:8000/`。起動ログに `バツ画面` とそのポートが出る。
 
 ## シミュレーションのプロトコル
 
