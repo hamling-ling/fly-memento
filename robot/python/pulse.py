@@ -14,6 +14,11 @@ chassis. The encoder is 4096 steps per revolution, so
 
 At 0.05 m/s that is about 1086 steps/s (16 RPM). At this repo's
 ``VMAX`` of 0.06 m/s it is ``round(4096 / pi)`` = 1304 steps/s.
+
+The robot multiplies the brain command by ``config.SPEED_SCALE`` before
+calling ``wheel_pulses`` (see ``command_speeds``). At the default 3.0,
+``VMAX`` arrives here as 0.18 m/s and rounds to 3911 steps/s. This
+function itself stays linear: 0.06 m/s is still 1304 steps/s.
 """
 
 from __future__ import annotations
@@ -40,6 +45,68 @@ def wheel_pulses(v_left: float, v_right: float) -> tuple[int, int]:
     keep their shape. The integers are steps/s, not the old −255..255 pulse.
     """
     return wheel_step(v_right), wheel_step(v_left)
+
+
+def scale_steering(v_left: float, v_right: float, gain: float) -> tuple[float, float]:
+    """Scale ``(v_right - v_left)`` by ``gain``. The mean speed stays.
+
+    A gain of 1 returns the pair unchanged. The approach path passes
+    ``STEER_GAIN``. Avoidance does not call this.
+    """
+    left = float(v_left)
+    right = float(v_right)
+    mean = 0.5 * (left + right)
+    half = 0.5 * (right - left) * float(gain)
+    return mean - half, mean + half
+
+
+def limit_rotation(
+    v_left: float, v_right: float, omega_safe: float, track_m: float
+) -> tuple[float, float]:
+    """Shrink a pair whose yaw exceeds ``omega_safe``. The mean stays.
+
+    Yaw is ``(v_right - v_left) / track_m`` in rad/s. A pair already
+    inside the cap is returned unchanged. ``track_m`` is the measured
+    rear track, not the arena's ``TRACK``.
+    """
+    left = float(v_left)
+    right = float(v_right)
+    track = float(track_m)
+    limit = float(omega_safe)
+    omega = (right - left) / track
+    if abs(omega) <= limit:
+        return left, right
+    mean = 0.5 * (left + right)
+    sign = 1.0 if omega >= 0.0 else -1.0
+    half = sign * limit * track / 2.0
+    return mean - half, mean + half
+
+
+def command_speeds(
+    v_left: float,
+    v_right: float,
+    drive: str,
+    scale: float,
+    steer_gain: float,
+    omega_safe: float,
+    track_m: float,
+    floor: float,
+) -> tuple[float, float]:
+    """Brain wheel speeds to the pair the sketch is about to receive.
+
+    Multiply by ``scale``, shrink the difference when ``drive`` is
+    ``approach``, cap yaw, then drop a wheel quieter than ``floor``.
+    The mean is kept through the shrink and the cap. The floor is per
+    wheel and can change the mean; the default floor of 0 does not.
+    Returns ``(left, right)`` in m/s. ``wheel_pulses`` turns that pair
+    into STS3032 steps/s.
+    """
+    left = float(v_left) * float(scale)
+    right = float(v_right) * float(scale)
+    if drive == "approach":
+        left, right = scale_steering(left, right, steer_gain)
+    left, right = limit_rotation(left, right, omega_safe, track_m)
+    return settle_speeds(left, right, floor)
 
 
 def settle_speeds(v_left: float, v_right: float, floor: float) -> tuple[float, float]:

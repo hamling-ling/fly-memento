@@ -1,9 +1,23 @@
 """Knobs for the UNO Q app. The brain's equations live in ``brain``."""
 
+import os
+
+
+def _env_float(name: str, default: float) -> float:
+    """``default`` when ``name`` is unset or blank. Otherwise parse a float.
+
+    Read once, at import. A running app keeps the value it started with.
+    """
+    raw = os.environ.get(name)
+    if raw is None or raw.strip() == "":
+        return float(default)
+    return float(raw)
+
+
 # Measured chassis. Rear track is 9.75 cm between the rear wheels, wheelbase
-# is 8.0 cm from the rear axle to the front axle. The steps map does not use
-# them; it uses the kit's nominal 60 mm wheel diameter (see pulse.py).
-# The arena unicycle keeps brain.constants.TRACK (0.12 m).
+# is 8.0 cm from the rear axle to the front axle. The steps map uses the
+# kit's nominal 60 mm wheel diameter (see pulse.py). The yaw cap uses
+# REAR_TRACK_M. The arena unicycle keeps brain.constants.TRACK (0.12 m).
 from brain.constants import CHASSIS_REAR_TRACK_M as REAR_TRACK_M
 from brain.constants import CHASSIS_WHEELBASE_M as WHEELBASE_M
 
@@ -48,8 +62,31 @@ COLOR_GAIN = 1.0
 # creep back on. Nothing under it is dropped by a motor dead zone.
 EXPLORE_BIAS = 0.0
 
-# Speeds quieter than this are sent as 0 m/s and 0 steps/s. The STS3032
-# speed loop has no dead band (fly-car bench, 2026-11-28), so this is 0.
-# The old FM90 floor was forward pulse 13 = 13 * 0.20/160 = 0.01625 m/s,
-# and it also kept a negative speck from being shifted into a reverse.
+# Robot-only multiplier on the brain's wheel speeds. The brain and the
+# arena stay at VMAX (0.06 m/s). 3.0 commands 0.18 m/s, which is
+# round(0.18 * 4096 / (pi * 0.060)) = 3911 steps/s: under the STS3032
+# cap of 7000, and a little slower than fly-car's 0.225 m/s.
+# FLY_MEMENTO_SPEED_SCALE overrides this without editing the file.
+SPEED_SCALE = _env_float("FLY_MEMENTO_SPEED_SCALE", 3.0)
+
+# Approach only. Shrink (v_right - v_left) by this factor and keep the
+# mean speed, so a faster robot does not hunt a target at the frame
+# edge. Avoidance, retreat, and the held spin are not shrunk. This is
+# fly-car's STEER_GAIN. 1.0 leaves the brain's difference alone.
+# FLY_MEMENTO_STEER_GAIN overrides.
+STEER_GAIN = _env_float("FLY_MEMENTO_STEER_GAIN", 0.5)
+
+# After the scale (and the approach shrink), hold
+# |v_right - v_left| / REAR_TRACK_M at or under this many rad/s by
+# shrinking the difference around the mean. fly-car's OMEGA_SAFE, on
+# this chassis's 0.0975 m rear track rather than fly-car's 0.12 m.
+# At SPEED_SCALE 3 the brain's clipped pair peaks near 3.7 rad/s, so
+# the ceiling is spare. FLY_MEMENTO_OMEGA_SAFE overrides.
+OMEGA_SAFE = _env_float("FLY_MEMENTO_OMEGA_SAFE", 6.75)
+
+# Speeds quieter than this, after the scale and the yaw shaping, are
+# sent as 0 m/s and 0 steps/s. The STS3032 speed loop has no dead band
+# (fly-car bench, 2026-11-28), so this is 0. The old FM90 floor was
+# forward pulse 13 = 13 * 0.20/160 = 0.01625 m/s, and it also kept a
+# negative speck from being shifted into a reverse.
 WHEEL_STOP_MPS = 0.0

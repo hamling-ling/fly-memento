@@ -36,6 +36,8 @@ scripts/logs_fly-memento.sh
 
 カメラは赤を CS+、青を CS− として数える。数え方は fly-car と同じで、門は `python/color_thresholds.json`（赤は色相 322° 以上、彩度 100、明度 120。青は 180–220°、彩度 160、明度 70）。眼の割合が `fraction_floor`（0.05）未満はログには残し、脳には渡さない。色相 0° は赤の紙ではない（このカメラの紙は 340° 付近）。色が無いときの車輪は 0 である。罰を覚えた赤が正面で両眼の回避が揃うと、車輪は前進をやめて後退し、左右の差が小さいあいだは同じ向きに曲がり続ける（最初は左）。片側だけ強いときは、その側の車輪が速くなり、色からそれる。覚えていない赤や青は、明るい方の反対の車輪が速くなって近づく。fly-car は赤が両眼を埋めたらその場で止まる。こちらは学習した回避で下がる。探索の前進が要るときは `config.py` の `EXPLORE_BIAS` を 0.35 にする。パネルが見えているのに遅いときは `COLOR_GAIN` を上げる。ログの `pulse` は steps/s で、不感帯は無い。色相 0° や 240° のパネルを数えるときは、JSON の `hue_low` か `hue_high` を広げる。
 
+実機の速度は脳の m/s に `config.py` の `SPEED_SCALE`（標準 3）を掛けたものである。脳の 0.06 m/s は 0.18 m/s、3911 steps/s になり、STS3032 の上限 7000 より下で、fly-car の 0.225 m/s より少し遅い。接近（`drive approach`）は平均速度を保ったまま左右差 `(v_R − v_L)` を `STEER_GAIN`（標準 0.5）倍にする。回避・後退・旋回は左右差を縮めない。どの駆動でも `|v_R − v_L| / 0.0975` が `OMEGA_SAFE`（標準 6.75 rad/s。後輪間隔は計測した 9.75 cm）を超えると、平均を保って差をその上限まで縮める。ログの `wheel` はその指令の m/s、`pulse` は同じ指令の steps/s である。`WHEEL_STOP_MPS` 未満は、この整形のあとで 0 にする（標準は 0）。起動前の環境変数 `FLY_MEMENTO_SPEED_SCALE`、`FLY_MEMENTO_STEER_GAIN`、`FLY_MEMENTO_OMEGA_SAFE` が、ファイルの値を上書きする。
+
 `No Colon In First Item Of Depfile` と出たら、スケッチのキャッシュが壊れている。`--rebuild` を付けて配置し直す。
 
 チェックアウトのまま画面だけ見るときは `python3 robot/python/main.py --dry`。このときは `brain/` が `robot/` の隣にある。

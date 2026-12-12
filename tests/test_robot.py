@@ -22,10 +22,18 @@ from colors import (
     eye_fractions,
     pn_from_fractions,
 )
-from config import EXPLORE_BIAS, WHEEL_STOP_MPS
+from config import (
+    EXPLORE_BIAS,
+    OMEGA_SAFE,
+    REAR_TRACK_M,
+    SPEED_SCALE,
+    STEER_GAIN,
+    WHEEL_STOP_MPS,
+    _env_float,
+)
 from main import run
 from motors import ListMotors
-from pulse import settle_speeds, wheel_pulses
+from pulse import MAX_STEPS, command_speeds, settle_speeds, wheel_pulses
 from train_ui import TrainUI
 
 
@@ -213,6 +221,175 @@ def test_steps_are_linear_and_have_no_deadband():
     # Arguments are (v_left, v_right). The pair comes back (right, left).
     assert wheel_pulses(-0.06, 0.06) == (1304, -1304)
     assert wheel_pulses(-1.0, 1.0) == (7000, -7000)
+
+
+def _robot(v_left, v_right, drive, **overrides):
+    """The robot command. Defaults are the knobs ``main`` passes."""
+    params = dict(
+        scale=SPEED_SCALE,
+        steer_gain=STEER_GAIN,
+        omega_safe=OMEGA_SAFE,
+        track_m=REAR_TRACK_M,
+        floor=WHEEL_STOP_MPS,
+    )
+    params.update(overrides)
+    return command_speeds(v_left, v_right, drive, **params)
+
+
+def test_speed_knobs_default_to_the_robot_retune(monkeypatch):
+    assert _env_float("FLY_MEMENTO_SPEED_SCALE_UNSET", 3.0) == 3.0
+    monkeypatch.setenv("FLY_MEMENTO_SPEED_SCALE", "  ")
+    assert _env_float("FLY_MEMENTO_SPEED_SCALE", 3.0) == 3.0
+    monkeypatch.setenv("FLY_MEMENTO_SPEED_SCALE", "4.5")
+    assert _env_float("FLY_MEMENTO_SPEED_SCALE", 3.0) == 4.5
+    monkeypatch.setenv("FLY_MEMENTO_STEER_GAIN", "0.25")
+    assert _env_float("FLY_MEMENTO_STEER_GAIN", 0.5) == 0.25
+    monkeypatch.setenv("FLY_MEMENTO_OMEGA_SAFE", "6.75")
+    assert _env_float("FLY_MEMENTO_OMEGA_SAFE", 1.0) == 6.75
+    # Import reads the env once. This process has the defaults.
+    assert SPEED_SCALE == 3.0
+    assert STEER_GAIN == 0.5
+    assert OMEGA_SAFE == 6.75
+    assert REAR_TRACK_M == 0.0975
+    assert WHEEL_STOP_MPS == 0.0
+
+
+def test_speed_scale_keeps_idle_and_scales_approach_and_avoid():
+    assert _robot(0.0, 0.0, "none") == (0.0, 0.0)
+    assert _robot(0.0, 0.0, "approach") == (0.0, 0.0)
+    assert _robot(0.0, 0.0, "avoid") == (0.0, 0.0)
+    assert wheel_pulses(*_robot(0.0, 0.0, "none")) == (0, 0)
+
+    dark = np.zeros(10, np.float32)
+    held = wheel_speeds(dark, dark, 0.0, 0.0, bias=0.0)
+    assert held == (0.0, 0.0)
+    assert _robot(*held, "none") == (0.0, 0.0)
+
+    # Equal eyes: the difference is 0, so steer and the yaw cap do nothing.
+    red_l, red_r = pn_from_fractions({"red_l": 1.0, "red_r": 1.0, "blue_l": 0.0, "blue_r": 0.0})
+    eq_l, eq_r = wheel_speeds(red_l, red_r, 0.0, 0.0, bias=0.0)
+    assert drive_name(red_l, red_r, 0.0, 0.0, 0.0) == "approach"
+    assert abs(eq_l - 0.06) < 1e-9 and abs(eq_r - 0.06) < 1e-9
+    out_l, out_r = _robot(eq_l, eq_r, "approach")
+    assert abs(out_l - eq_l * SPEED_SCALE) < 1e-12
+    assert abs(out_r - eq_r * SPEED_SCALE) < 1e-12
+    assert abs(out_l - 0.18) < 1e-12
+
+    blue_l, blue_r = pn_from_fractions({"red_l": 0.0, "red_r": 0.0, "blue_l": 0.5, "blue_r": 0.5})
+    blue_eq_l, blue_eq_r = wheel_speeds(blue_l, blue_r, 0.0, 0.0, bias=0.0)
+    assert drive_name(blue_l, blue_r, 0.0, 0.0, 0.0) == "approach"
+    scaled_l, scaled_r = _robot(blue_eq_l, blue_eq_r, "approach")
+    assert abs(scaled_l - blue_eq_l * SPEED_SCALE) < 1e-12
+    assert abs(scaled_r - blue_eq_r * SPEED_SCALE) < 1e-12
+
+    # Avoidance is not steer-shaped. At scale 3 the brain clip stays under the yaw cap.
+    view_l, view_r = pn_from_fractions({"red_l": 0.2, "red_r": 0.2, "blue_l": 0.0, "blue_r": 0.0})
+    av_l, av_r = wheel_speeds(view_l, view_r, 0.8, 0.1, bias=0.0)
+    assert drive_name(view_l, view_r, 0.8, 0.1, 0.0) == "avoid"
+    assert abs(av_r - av_l) > 1e-3
+    got_l, got_r = _robot(av_l, av_r, "avoid")
+    assert abs(got_l - av_l * SPEED_SCALE) < 1e-9
+    assert abs(got_r - av_r * SPEED_SCALE) < 1e-9
+    assert abs(got_r - got_l) / REAR_TRACK_M < OMEGA_SAFE
+
+    # The floor is applied to the commanded speed, after the scale.
+    assert _robot(0.001, 0.001, "approach", floor=0.02) == (0.0, 0.0)
+    kept_l, kept_r = _robot(0.02, 0.02, "avoid", floor=0.02)
+    assert abs(kept_l - 0.06) < 1e-12 and abs(kept_r - 0.06) < 1e-12
+    dropped_l, dropped_r = _robot(0.001, 0.06, "avoid", floor=0.02)
+    assert dropped_l == 0.0
+    assert abs(dropped_r - 0.18) < 1e-12
+    assert wheel_pulses(dropped_l, dropped_r) == wheel_pulses(0.0, 0.18)
+
+
+def test_approach_shrinks_the_difference_and_avoid_does_not():
+    left_pn, right_pn = pn_from_fractions(
+        {"red_l": 0.0, "red_r": 0.0, "blue_l": 0.15, "blue_r": 0.8}
+    )
+    brain_l, brain_r = wheel_speeds(left_pn, right_pn, 0.0, 0.0, bias=0.0)
+    assert drive_name(left_pn, right_pn, 0.0, 0.0, 0.0) == "approach"
+    assert abs(brain_r - brain_l) > 1e-3
+    scaled_mean = 0.5 * (brain_l + brain_r) * SPEED_SCALE
+    scaled_diff = (brain_r - brain_l) * SPEED_SCALE
+
+    app_l, app_r = _robot(brain_l, brain_r, "approach")
+    assert abs(0.5 * (app_l + app_r) - scaled_mean) < 1e-9
+    assert abs((app_r - app_l) - scaled_diff * STEER_GAIN) < 1e-9
+
+    # Same pair, labelled avoid: the difference is scaled and not shrunk.
+    avoid_l, avoid_r = _robot(brain_l, brain_r, "avoid")
+    assert abs(0.5 * (avoid_l + avoid_r) - scaled_mean) < 1e-9
+    assert abs((avoid_r - avoid_l) - scaled_diff) < 1e-9
+
+    # Retreat plus the held spin. drive_name omits spin, as main.py does,
+    # and still says avoid, so the turn is not shrunk.
+    red_l, red_r = pn_from_fractions({"red_l": 1.0, "red_r": 1.0, "blue_l": 0.0, "blue_r": 0.0})
+    spin_l, spin_r = wheel_speeds(red_l, red_r, 0.9, 0.9, bias=0.0, spin=1.0)
+    assert spin_l < 0.0 and spin_r < 0.0
+    assert abs(spin_r - spin_l) > 1e-3
+    assert drive_name(red_l, red_r, 0.9, 0.9, 0.0) == "avoid"
+    got_l, got_r = _robot(spin_l, spin_r, "avoid")
+    assert abs(0.5 * (got_l + got_r) - 0.5 * (spin_l + spin_r) * SPEED_SCALE) < 1e-9
+    assert abs((got_r - got_l) - (spin_r - spin_l) * SPEED_SCALE) < 1e-9
+    # An approach label on this reversing pair would have halved the difference.
+    shaped_l, shaped_r = _robot(spin_l, spin_r, "approach")
+    assert abs((shaped_r - shaped_l) - (spin_r - spin_l) * SPEED_SCALE * STEER_GAIN) < 1e-9
+
+
+def test_yaw_cap_keeps_the_mean_and_enforces_omega_safe():
+    # 0.30 m/s and 0, times 3, is a 0.90 m/s difference: about 9.2 rad/s
+    # on the 0.0975 m track. Avoidance is not steer-shrunk, so the cap
+    # is what brings it back to OMEGA_SAFE. Approach is halved first and
+    # stays under the cap.
+    raw_l, raw_r = 0.0, 0.30
+    mean = 0.5 * (raw_l + raw_r) * SPEED_SCALE
+    avoid_l, avoid_r = _robot(raw_l, raw_r, "avoid")
+    assert abs(0.5 * (avoid_l + avoid_r) - mean) < 1e-9
+    omega = (avoid_r - avoid_l) / REAR_TRACK_M
+    assert omega > 0.0
+    assert abs(omega - OMEGA_SAFE) < 1e-9
+
+    other_l, other_r = _robot(0.30, 0.0, "avoid")
+    assert abs(0.5 * (other_l + other_r) - mean) < 1e-9
+    assert abs((other_r - other_l) / REAR_TRACK_M + OMEGA_SAFE) < 1e-9
+
+    app_l, app_r = _robot(raw_l, raw_r, "approach")
+    assert abs(0.5 * (app_l + app_r) - mean) < 1e-9
+    app_omega = (app_r - app_l) / REAR_TRACK_M
+    expect = (raw_r - raw_l) * SPEED_SCALE * STEER_GAIN / REAR_TRACK_M
+    assert abs(app_omega - expect) < 1e-9
+    assert abs(app_omega) < OMEGA_SAFE
+
+    # A pair already inside the cap is scaled and otherwise left alone.
+    inside_l, inside_r = _robot(0.01, 0.02, "avoid")
+    assert abs(inside_l - 0.03) < 1e-12
+    assert abs(inside_r - 0.06) < 1e-12
+
+
+def test_scaled_wheel_pulses_stay_inside_the_sts3032_limit():
+    pairs = (
+        (0.0, 0.0, "none"),
+        (0.06, 0.06, "approach"),
+        (0.06, 0.06, "avoid"),
+        (-0.06, 0.06, "avoid"),
+        (0.06, -0.06, "avoid"),
+        (-0.06, -0.06, "avoid"),
+        (0.06, 0.018, "approach"),
+        (0.0, 0.30, "avoid"),
+        (0.0, 0.30, "approach"),
+        (-1.0, 1.0, "avoid"),
+    )
+    for v_left, v_right, drive in pairs:
+        commanded = _robot(v_left, v_right, drive)
+        pulses = wheel_pulses(*commanded)
+        assert abs(pulses[0]) <= MAX_STEPS
+        assert abs(pulses[1]) <= MAX_STEPS
+        assert abs(commanded[1] - commanded[0]) / REAR_TRACK_M <= OMEGA_SAFE + 1e-9
+    # Brain max, scaled by 3, rounds to 3911 steps/s. The map's ceiling is 7000.
+    assert wheel_pulses(*_robot(0.06, 0.06, "avoid")) == (3911, 3911)
+    assert wheel_pulses(*_robot(-0.06, 0.06, "avoid")) == (3911, -3911)
+    assert wheel_pulses(0.18, 0.18) == (3911, 3911)
+    assert 3911 < MAX_STEPS
 
 
 def test_punish_page_sets_a_shock_and_the_switches():
@@ -445,6 +622,31 @@ def test_dry_loop_sends_wheel_commands_for_a_red_frame():
     assert motors.commands
     assert motors.commands[-1] == (0, 0)
     assert any(right != 0 or left != 0 for right, left in motors.commands[:-1])
+
+
+def test_dry_loop_logs_the_scaled_command_in_metres_and_steps(capsys):
+    brain = make_brain(0, compression=1.0)
+    eyes = Eyes()
+    eyes.frame = _solid(PAPER_RED)
+    motors = ListMotors()
+    run(
+        brain=brain,
+        eyes=eyes,
+        motors=motors,
+        port=0,
+        duration=0.25,
+        dry=True,
+        clock=_Clock(),
+    )
+    text = capsys.readouterr().out
+    # Full red, no memory: both wheels at VMAX, then × SPEED_SCALE.
+    # The log is that command, not the brain's 0.06 m/s.
+    assert "wheel R:0.180 L:0.180" in text
+    assert "wheel R:0.060" not in text
+    assert "pulse R:3911 L:3911" in text
+    assert "drive approach" in text
+    assert (3911, 3911) in motors.commands
+    assert motors.commands[-1] == (0, 0)
 
 
 def test_dry_loop_stands_still_with_no_target_and_with_noise(capsys):
