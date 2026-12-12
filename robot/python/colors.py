@@ -13,6 +13,11 @@ A counted red pixel is coded as ``CS_PLUS_HUE`` (0°) and a counted blue
 pixel as ``CS_MINUS_HUE`` (240°). The measured hue is not passed to the
 brain. An eye fill below ``fraction_floor`` is left in the log and is not
 given to the projection neurons.
+
+The live picture comes from ``camera.py``, not from ``VideoCapture(0)``.
+On the Uno Q, ``/dev/video0`` is the Qualcomm Venus codec. A frame stored
+on ``Eyes.frame`` is used instead, which is how the dry runs and the tests
+feed a picture when no webcam is there.
 """
 
 from __future__ import annotations
@@ -24,6 +29,7 @@ import numpy as np
 
 from brain.coding import pn_code
 from brain.constants import CS_MINUS_HUE, CS_PLUS_HUE
+from camera import Eye as LiveEye
 
 try:
     import cv2
@@ -222,7 +228,7 @@ class Eyes:
         self.gain = gain
         self.frame = None
         self.fractions = {key: 0.0 for key in _KEYS}
-        self._capture = None
+        self._eye: LiveEye | None = None
         self._camera_note = None
 
     def read(self):
@@ -242,27 +248,25 @@ class Eyes:
         return left, right, self.fractions
 
     def close(self):
-        if self._capture is not None:
-            self._capture.release()
-            self._capture = None
+        eye = self._eye
+        self._eye = None
+        if eye is not None:
+            eye.close()
 
     def _camera(self):
-        if self._camera_note == "off":
-            return None
+        """Newest frame from the capture thread, or None when there is no camera.
+
+        The thread opens the Brio (or the first real capture node) and
+        reopens it after failed reads. This returns at once, so a long
+        shutter does not stall the brain step. An injected ``frame`` never
+        reaches here.
+        """
         if cv2 is None:
-            self._camera_note = "off"
-            print("camera: OpenCV が無いので、画面は暗いままです")
-            return None
-        if self._capture is None:
-            self._capture = cv2.VideoCapture(0)
-            if not self._capture.isOpened():
+            if self._camera_note != "off":
                 self._camera_note = "off"
-                print("camera: 開けなかったので、画面は暗いままです")
-                self._capture.release()
-                self._capture = None
-                return None
-            print("camera: /dev/video0")
-        ok, frame = self._capture.read()
-        if not ok:
+                print("camera: OpenCV が無いので、画面は暗いままです")
             return None
-        return frame
+        if self._eye is None:
+            self._eye = LiveEye()
+            self._eye.start()
+        return self._eye.latest()

@@ -58,6 +58,10 @@ def test_deploy_dry_run_lists_the_app_and_does_not_ssh(tmp_path):
     assert "archive brain ok: brain/ -> python/brain" in done.stdout
     assert "ArduinoApps/fly-memento" in done.stdout
     assert "memory dir kept: ~/fly-memento-data/memories" in done.stdout
+    assert "stop any running app on arduino@uno-q-1.local" in done.stdout
+    assert 'for app in "$HOME"/ArduinoApps/*/' in done.stdout
+    assert 'arduino-app-cli app stop "${app}"' in done.stdout
+    assert "docker ps -aq --filter label=cc.arduino.app.path" in done.stdout
     assert "arduino@uno-q-1.local" in done.stdout
     script = DEPLOY.read_text(encoding="utf-8")
     for line in script.splitlines():
