@@ -130,6 +130,7 @@ def run(brain=None, eyes=None, motors=None, port=PORT, duration=None, dry=False,
             if next_tick < now:
                 next_tick = now + TICK_S
             red_seen = max(float(fractions.get("red_l", 0.0)), float(fractions.get("red_r", 0.0))) >= FRACTION_FLOOR
+            blue_seen = max(float(fractions.get("blue_l", 0.0)), float(fractions.get("blue_r", 0.0))) >= FRACTION_FLOOR
             with lock:
                 step = None
                 punished = False
@@ -139,7 +140,8 @@ def run(brain=None, eyes=None, motors=None, port=PORT, duration=None, dry=False,
                 mbon_right = (1.0, 1.0, 1.0)
                 for _ in range(steps):
                     # The protocol may open or close the round before this step.
-                    page.protocol.tick(TICK_S, red_seen)
+                    # Shocks fire only while the selected punished color is in view.
+                    page.protocol.tick(TICK_S, red_seen, blue_seen)
                     mbon_left = _mbon_triple(brain, pn_left)
                     mbon_right = _mbon_triple(brain, pn_right)
                     step = brain.step(

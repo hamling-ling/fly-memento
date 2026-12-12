@@ -1,6 +1,7 @@
 """Colour hooks, the punish page, and one dry step of the Linux-side loop."""
 
 import json
+import urllib.error
 import urllib.request
 
 import cv2
@@ -8,7 +9,7 @@ import numpy as np
 
 from brain.brain import make_brain
 from brain.coding import pn_code
-from brain.constants import CS_MINUS_HUE, CS_PLUS_HUE, VMAX, WHEEL_BIAS
+from brain.constants import CS_MINUS_HUE, CS_PLUS_HUE, DEFAULT_COMPRESSION, VMAX, WHEEL_BIAS
 from brain.wheels import drive_name, wheel_speeds
 from colors import (
     BLUE_H_HIGH,
@@ -673,3 +674,121 @@ def test_dry_loop_stands_still_with_no_target_and_with_noise(capsys):
     assert all(command == (0, 0) for command in motors.commands)
     seen = eye_fractions(speck)
     assert 0.0 < seen["red_l"] < FRACTION_FLOOR
+
+
+def _expected_auto_shocks(duration, compression):
+    """Shocks once the punished colour has been in view for 1 biological minute."""
+    first = 1.0 / compression
+    interval = 1.2 / compression
+    expected = 0
+    t = first
+    while t <= duration + 1e-9:
+        expected += 1
+        t += interval
+    return expected
+
+
+def _run_auto(color, duration, compression, punish=None):
+    brain = make_brain(1, compression=compression)
+    page = TrainUI(brain, host="127.0.0.1", port=0)
+    if punish is None:
+        page.protocol.start("spaced", rounds=1, cue=False)
+    else:
+        page.protocol.start("spaced", rounds=1, cue=False, punish=punish)
+    eyes = Eyes()
+    eyes.frame = _solid(color)
+    try:
+        run(
+            brain=brain,
+            eyes=eyes,
+            motors=ListMotors(),
+            page=page,
+            duration=duration,
+            dry=True,
+            clock=_Clock(),
+        )
+    finally:
+        page.close()
+    return brain
+
+
+def test_robot_loop_punishes_blue_in_view_and_not_red(tmp_path, monkeypatch):
+    monkeypatch.setenv("FLY_MEMENTO_DATA", str(tmp_path))
+    blue = eye_fractions(_solid(PAPER_BLUE))
+    red = eye_fractions(_solid(PAPER_RED))
+    assert blue["blue_l"] >= FRACTION_FLOOR
+    assert blue["red_l"] < FRACTION_FLOOR
+    assert red["red_l"] >= FRACTION_FLOOR
+    assert red["blue_l"] < FRACTION_FLOOR
+    comp = DEFAULT_COMPRESSION
+    duration = 1.0
+    expected = _expected_auto_shocks(duration, comp)
+    assert expected >= 1
+
+    punished = _run_auto(PAPER_BLUE, duration, comp, punish="blue")
+    assert punished.n_shocks == expected
+    assert float(punished.mb.S.mean()) > 0.0
+
+    spared = _run_auto(PAPER_RED, duration, comp, punish="blue")
+    assert spared.n_shocks == 0
+
+    # Omitting punish is still the historical red protocol.
+    historical = _run_auto(PAPER_RED, duration, comp)
+    assert historical.n_shocks == expected
+    quiet = _run_auto(PAPER_BLUE, duration, comp)
+    assert quiet.n_shocks == 0
+
+
+def test_start_api_defaults_to_red_and_rejects_unknown_colours():
+    brain = make_brain(1, compression=DEFAULT_COMPRESSION)
+    page = TrainUI(brain, host="127.0.0.1", port=0).start()
+    try:
+        base = f"http://127.0.0.1:{page.port}"
+        html = urllib.request.urlopen(base + "/", timeout=2).read().decode()
+        assert 'id="punish-color"' in html
+        assert "罰する色" in html
+        assert 'value="red"' in html and 'value="blue"' in html
+        assert "punish: punishColor.value" in html
+        state = json.loads(urllib.request.urlopen(base + "/state", timeout=2).read())
+        assert state["protocol"]["punish"] == "red"
+        assert state["protocol"]["phase"] == "idle"
+        default = _post_json(base + "/protocol/start", {"protocol": "single", "rounds": 1, "cue": False})
+        assert default["ok"] is True
+        assert default["protocol"]["punish"] == "red"
+        assert default["protocol"]["prompt"] == "赤を見せて"
+        chosen = _post_json(base + "/protocol/start", {"protocol": "single", "rounds": 1, "punish": "blue"})
+        assert chosen["ok"] is True
+        assert chosen["protocol"]["punish"] == "blue"
+        assert chosen["protocol"]["phase"] == "blue"
+        assert chosen["protocol"]["prompt"] == "青を見せて"
+        state = json.loads(urllib.request.urlopen(base + "/state", timeout=2).read())
+        assert state["protocol"]["punish"] == "blue"
+        assert state["protocol"]["prompt"] == "青を見せて"
+        for name in ("green", "赤", "RED", ""):
+            rejected = _post_json(base + "/protocol/start", {"protocol": "single", "rounds": 1, "punish": name})
+            assert rejected["ok"] is False
+            assert "罰" in rejected["error"]
+        rejected = _post_json(base + "/protocol/start", {"protocol": "single", "rounds": 1, "punish": True})
+        assert rejected["ok"] is False
+        assert "罰" in rejected["error"]
+        state = json.loads(urllib.request.urlopen(base + "/state", timeout=2).read())
+        assert state["protocol"]["running"] is True
+        assert state["protocol"]["punish"] == "blue"
+        assert state["protocol"]["prompt"] == "青を見せて"
+    finally:
+        page.close()
+
+
+def _post_json(url, payload):
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode(),
+        method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        response = urllib.request.urlopen(request, timeout=2)
+    except urllib.error.HTTPError as exc:
+        response = exc
+    with response:
+        return json.loads(response.read().decode())

@@ -17,7 +17,7 @@ POST /reset                 back to the naive fly
 POST /punish                one shock, applied on the next brain step
 POST /cycle                 start a training cycle, or end it and rest
 POST /flags                 {"eps": bool, "osc": bool}
-POST /protocol/start        {"protocol": "spaced"|"massed"|"single", "rounds": 5, "cue": bool}
+POST /protocol/start        {"protocol": "spaced"|"massed"|"single", "rounds": 5, "cue": bool, "punish": "red"|"blue"}
 POST /protocol/abort
 """
 
@@ -32,7 +32,7 @@ from pathlib import Path
 
 from brain.snapshot import SnapshotError
 from memory_store import StoreError, delete_memory, import_memory, list_memories, load_memory, read_memory, save_memory
-from protocol import AutoProtocol, ProtocolError
+from protocol import AutoProtocol, ProtocolError, punish_color
 
 _PAGE = Path(__file__).resolve().parents[1].joinpath("assets", "index.html").read_bytes()
 _SEEING = {"red_l": 0.0, "red_r": 0.0, "blue_l": 0.0, "blue_r": 0.0}
@@ -74,7 +74,14 @@ class TrainUI:
 
     def _autosave(self, brain, kind: str) -> str:
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        info = save_memory(brain, name=f"auto-{kind}-{stamp}")
+        # Red keeps the historical name. Blue is marked so the file says which
+        # color was punished, and an older file (no marker) still loads by name.
+        punish = self.protocol.punish
+        if punish == "blue":
+            name = f"auto-{kind}-blue-{stamp}"
+        else:
+            name = f"auto-{kind}-{stamp}"
+        info = save_memory(brain, name=name)
         return info["name"]
 
     def _handler(self):
@@ -210,11 +217,14 @@ class TrainUI:
                         rounds = payload.get("rounds", 5)
                         if isinstance(rounds, bool) or not isinstance(rounds, int):
                             raise ProtocolError("周の数は 1 から 20 です。")
+                        # Omitted punish is red, the historical protocol.
+                        punish = punish_color(payload["punish"]) if "punish" in payload else "red"
                         with ui.lock:
                             ui.protocol.start(
                                 str(payload.get("protocol", "spaced")),
                                 rounds=rounds,
                                 cue=bool(payload.get("cue", False)),
+                                punish=punish,
                             )
                             status = ui.protocol.status()
                         self._json(200, {"ok": True, "protocol": status})
