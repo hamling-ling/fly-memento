@@ -1,10 +1,12 @@
 """One debug line for the brain and the wheel command.
 
 The 1 Hz line is the idle heartbeat. A punish, a new pulse, or a new
-mode is printed as soon as it happens. ``wheel`` and the pulses are
-right, then left, which is the order ``setMotorSpeed`` uses.
-``drive`` names the term that survived the stop floor: ``explore``,
-``approach``, ``avoid``, or ``none``.
+mode is printed as soon as it happens. ``wheel`` is the commanded
+speed in m/s after the robot scale and the yaw shaping, and the
+pulses are that same command in STS3032 steps/s. Both are right, then
+left, which is the order ``setMotorSpeed`` uses. ``drive`` names the
+term that survived the stop floor: ``explore``, ``approach``,
+``avoid``, or ``none``.
 """
 
 from __future__ import annotations

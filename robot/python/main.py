@@ -39,12 +39,16 @@ from config import (
     LOG_S,
     MAX_CATCHUP_S,
     MIRROR,
+    OMEGA_SAFE,
     PORT,
+    REAR_TRACK_M,
+    SPEED_SCALE,
+    STEER_GAIN,
     TICK_S,
     WHEEL_STOP_MPS,
 )
 from motors import open_motors
-from pulse import settle_speeds, wheel_pulses
+from pulse import command_speeds, wheel_pulses
 from schedule import Next
 from trace import trace_line, trace_mark
 from train_ui import TrainUI
@@ -145,11 +149,27 @@ def run(brain=None, eyes=None, motors=None, port=PORT, duration=None, dry=False,
                 status = None if step is None else brain.status()
             if step is None or status is None:
                 continue
-            v_left, v_right = settle_speeds(step.wheel_left, step.wheel_right, WHEEL_STOP_MPS)
-            if v_left == 0.0 and v_right == 0.0:
+            brain_left = float(step.wheel_left)
+            brain_right = float(step.wheel_right)
+            if brain_left == 0.0 and brain_right == 0.0:
                 source = "none"
             else:
                 source = drive_name(pn_left, pn_right, step.avoid_left, step.avoid_right, EXPLORE_BIAS)
+            # Robot only. The brain pair stays inside VMAX. Scale it, shrink
+            # an approach's wheel difference, then cap yaw on the measured
+            # rear track. The log and the sketch both see this pair.
+            v_left, v_right = command_speeds(
+                brain_left,
+                brain_right,
+                source,
+                SPEED_SCALE,
+                STEER_GAIN,
+                OMEGA_SAFE,
+                REAR_TRACK_M,
+                WHEEL_STOP_MPS,
+            )
+            if v_left == 0.0 and v_right == 0.0:
+                source = "none"
             pulses = wheel_pulses(v_left, v_right)
             motors.send(*pulses)
             heartbeat = next_log.tick(now)
