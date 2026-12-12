@@ -30,9 +30,9 @@ arduino-app-cli app stop ~/ArduinoApps/fly-memento/
 scripts/logs_fly-memento.sh
 ```
 
-止まっているときは 1 秒に 1 行、動いているあいだは 0.1 秒ごと。各行は `red` と `blue` から始まり、`punish`、`avoid`、`mbon`、`ARM`、`LTM`、`pulse`、`drive` で終わる。ボード上で見る場合は `arduino-app-cli app logs ~/ArduinoApps/fly-memento/ --follow --tail 30`。
+止まっているときは 1 秒に 1 行、動いているあいだは 0.1 秒ごと。各行は `red` と `blue` から始まり、`punish`、`rewarded`、`loom`、`avoid`、`mbon`、`ARM`、`LTM`、`pulse`、`drive` で終わる。`drive loom` は学習した回避ではなく、迫りで下がっているあいだである。ボード上で見る場合は `arduino-app-cli app logs ~/ArduinoApps/fly-memento/ --follow --tail 30`。
 
-スマホは同じネットワークから `http://<UNO Q のアドレス>:8000/` を開く。ポートは `app.yaml` の 8000。画面の「バツ」が罰である。赤が見えているあいだに押す。青は罰なし。起動ログに `バツ画面` とこのポートが出る。
+スマホは同じネットワークから `http://<UNO Q のアドレス>:8000/` を開く。ポートは `app.yaml` の 8000。画面の「罰」が PPL1、「報酬」が PAM である。どちらも、色が見えているあいだに押す。見ていた細胞だけが覚える。起動ログに `バツ画面` とこのポートが出る。
 
 カメラは赤を CS+、青を CS− として数える。数え方は fly-car と同じで、門は `python/color_thresholds.json`（赤は色相 322° 以上、彩度 100、明度 120。青は 180–220°、彩度 160、明度 70）。眼の割合が `fraction_floor`（0.05）未満はログには残し、脳には渡さない。色相 0° は赤の紙ではない（このカメラの紙は 340° 付近）。色が無いときの車輪は 0 である。罰を覚えた赤や青が正面で両眼の回避が揃うと、車輪は前進をやめてまっすぐに後退する。脳は旋回を覚えているが、実機はそれを車輪に足さない（`config.py` の `AVOID_SPIN` は偽。起動前の `FLY_MEMENTO_AVOID_SPIN=1` か `true` で、左右の差が小さいあいだ同じ向きに曲がり続ける旧い挙動に戻る。最初は左）。片側だけ強いときは、その側の車輪が速くなり、後退しながら色からそれる。覚えていない赤や青では、バイアス 0 の車輪は 0 のままである。報酬を覚えた色は、その眼の反対の車輪が速くなって近づく。fly-car は赤が両眼を埋めたらその場で止まる。こちらは学習した回避で下がる。探索の前進が要るときは `config.py` の `EXPLORE_BIAS` を 0.35 にする。パネルが見えているのに遅いときは `COLOR_GAIN` を上げる。ログの `pulse` は steps/s で、不感帯は無い。色相 0° や 240° のパネルを数えるときは、JSON の `hue_low` か `hue_high` を広げる。
 
@@ -150,7 +150,15 @@ scripts/logs_fly-memento.sh
 
 ## 状態のフィールド
 
-`/state` のこれまでのキーはそのままである。足したものは `rounds`（閉じた周の数）、`rest_s`、`gate_s`、`win_s`、`win_left_s`、`gap_ready`、`mp1`、`mv1`、`shock_elig`（直前のバツのとき、いちばん適格だった細胞）、`note`（画面の案内）、`timings`（今の圧縮での秒数）、`protocol`（自動の段階、表示文、残り秒）である。
+`/state` のこれまでのキーはそのままである。足したものは `rounds`（閉じた周の数）、`rest_s`、`gate_s`、`win_s`、`win_left_s`、`gap_ready`、`mp1`、`mv1`、`shock_elig`（直前のバツのとき、いちばん適格だった細胞）、`note`（画面の案内）、`timings`（今の圧縮での秒数）、`protocol`（自動の段階、表示文、残り秒）である。脳の `R_S`、`R_L`、`rewards`、`approach` もそのまま載る。`looming` は `enabled`、`count`、`active`（いま後退中か）、`color`（最後に迫った色。無ければ空）である。
+
+## 報酬と迫り
+
+「報酬」は「罰」の隣である。色が見えているあいだに押す。R_S がすぐ増え、R_L は単試行の窓（標準の圧縮 5 なら約 2 秒）で増える。画面は S / ARM / LTM と並べて R_S / R_L、罰と報酬の回数、回避と接近を出す。
+
+迫りは標準で入っている。赤か青の大きい方の眼が、0.1 秒のフレームで割合を 0.2 より増やし、かつその割合が 0.20 を超えると、一度だけ反応する。ロボットは 0.5 秒、0.18 m/s でまっすぐ後ろへ下がり、同時にそのとき見えている色へ罰を入れる。同じ接近の続きは 1 秒、無視する。画面の「迫り」で切れる。紙を急に出す自動の訓練では切っておく。切らないと、出した紙が罰になる。
+
+起動前の `FLY_MEMENTO_LOOMING_ENABLED`、`FLY_MEMENTO_LOOMING_RATE`、`FLY_MEMENTO_LOOMING_MIN`、`FLY_MEMENTO_LOOMING_COOLDOWN`、`FLY_MEMENTO_LOOMING_RETREAT_S`、`FLY_MEMENTO_LOOMING_RETREAT_MPS` が、この値を上書きする。ログの `rewarded` は報酬のパルス、`loom` は後退中の色である。
 
 ## 実機で見ること
 

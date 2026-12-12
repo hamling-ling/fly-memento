@@ -110,3 +110,17 @@ OMEGA_SAFE = _env_float("FLY_MEMENTO_OMEGA_SAFE", 6.75)
 # forward pulse 13 = 13 * 0.20/160 = 0.01625 m/s, and it also kept a
 # negative speck from being shifted into a reverse.
 WHEEL_STOP_MPS = 0.0
+
+# Innate looming. The camera fraction is sampled every COUNT_S (0.1 s).
+# A colour whose larger eye grows by more than LOOMING_RATE per second,
+# and is already past LOOMING_MIN, is one approach. 2.0 means +0.2 fill
+# in one frame: a panel pushed at the lens, not a flicker or a slow
+# presentation. The cooldown keeps that approach to one shock and one
+# flinch. The flinch is straight back at the scaled top speed for half
+# a second. FLY_MEMENTO_LOOMING_* overrides these at startup.
+LOOMING_ENABLED = _env_bool("FLY_MEMENTO_LOOMING_ENABLED", True)
+LOOMING_RATE = _env_float("FLY_MEMENTO_LOOMING_RATE", 2.0)
+LOOMING_MIN = _env_float("FLY_MEMENTO_LOOMING_MIN", 0.20)
+LOOMING_COOLDOWN_S = _env_float("FLY_MEMENTO_LOOMING_COOLDOWN", 1.0)
+LOOMING_RETREAT_S = _env_float("FLY_MEMENTO_LOOMING_RETREAT_S", 0.5)
+LOOMING_RETREAT_MPS = _env_float("FLY_MEMENTO_LOOMING_RETREAT_MPS", 0.18)

@@ -15,6 +15,8 @@ POST /memories/<name>/load  load one saved brain
 DELETE /memories/<name>     delete one saved brain
 POST /reset                 back to the naive fly
 POST /punish                one shock, applied on the next brain step
+POST /reward                one reward, applied on the next brain step
+POST /looming               {"enabled": bool}; an empty body toggles
 POST /cycle                 start a training cycle, or end it and rest
 POST /flags                 {"eps": bool, "osc": bool}
 POST /protocol/start        {"protocol": "spaced"|"massed"|"single", "rounds": 5, "cue": bool, "punish": "red"|"blue"}
@@ -30,7 +32,9 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import config
 from brain.snapshot import SnapshotError
+from looming import LoomingDetector
 from memory_store import StoreError, delete_memory, import_memory, list_memories, load_memory, read_memory, save_memory
 from protocol import AutoProtocol, ProtocolError, punish_color
 
@@ -45,6 +49,14 @@ class TrainUI:
         self.lock = lock if lock is not None else threading.Lock()
         self.seeing = dict(_SEEING)
         self.protocol = AutoProtocol(brain, save=self._autosave)
+        self.looming = LoomingDetector(
+            rate=config.LOOMING_RATE,
+            minimum=config.LOOMING_MIN,
+            cooldown=config.LOOMING_COOLDOWN_S,
+            retreat_s=config.LOOMING_RETREAT_S,
+            retreat_mps=config.LOOMING_RETREAT_MPS,
+            enabled=config.LOOMING_ENABLED,
+        )
         handler = self._handler()
         self.httpd = ThreadingHTTPServer((host, port), handler)
         self.httpd.daemon_threads = True
@@ -68,7 +80,9 @@ class TrainUI:
             snapshot = self.brain.status()
             snapshot["seeing"] = dict(self.seeing)
             snapshot["protocol"] = self.protocol.status()
+            snapshot["looming"] = self.looming.status()
         snapshot["avoid"] = [float(snapshot["avoid"][0]), float(snapshot["avoid"][1])]
+        snapshot["approach"] = [float(snapshot["approach"][0]), float(snapshot["approach"][1])]
         snapshot["wheels"] = [float(snapshot["wheels"][0]), float(snapshot["wheels"][1])]
         return snapshot
 
@@ -168,6 +182,21 @@ class TrainUI:
                             ui.brain.request_shock()
                         self._json(200, {"ok": True})
                         return
+                    if kind == "reward":
+                        with ui.lock:
+                            ui.brain.request_reward()
+                        self._json(200, {"ok": True})
+                        return
+                    if kind == "looming":
+                        payload, _raw = self._read_json()
+                        with ui.lock:
+                            if "enabled" in payload:
+                                ui.looming.set_enabled(bool(payload["enabled"]))
+                            else:
+                                ui.looming.set_enabled(not ui.looming.enabled)
+                            status = ui.looming.status()
+                        self._json(200, {"ok": True, "looming": status})
+                        return
                     if kind == "cycle":
                         with ui.lock:
                             phase = ui.brain.toggle_cycle()
@@ -251,6 +280,10 @@ def _split(url: str) -> tuple[str, str]:
         return "state", ""
     if path == "/punish":
         return "punish", ""
+    if path == "/reward":
+        return "reward", ""
+    if path == "/looming":
+        return "looming", ""
     if path == "/cycle":
         return "cycle", ""
     if path == "/flags":

@@ -72,7 +72,7 @@ scripts/logs_fly-memento.sh
 scripts/logs_fly-memento.sh arduino@<ホスト名>.local
 ```
 
-止まっているときは 1 秒に 1 行。色が見えている、回避している、車輪が回っているあいだは 0.1 秒ごと。罰、`pulse`（steps/s）、周、モードが変わったときも 1 行。各行は `red` と `blue`（左眼、右眼）から始まり、`punish`、`avoid`、`mbon`（3 区画）、`ARM`、`LTM`、`pulse`、`drive` が出る。`drive none` は車輪を出した項が無い。ボード上で見る場合は `arduino-app-cli app logs ~/ArduinoApps/fly-memento/ --follow --tail 30`。
+止まっているときは 1 秒に 1 行。色が見えている、回避している、車輪が回っているあいだは 0.1 秒ごと。罰、報酬、迫り、`pulse`（steps/s）、周、モードが変わったときも 1 行。各行は `red` と `blue`（左眼、右眼）から始まり、`punish`、`rewarded`、`loom`、`avoid`、`mbon`（3 区画）、`ARM`、`LTM`、`pulse`、`drive` が出る。`drive none` は車輪を出した項が無い。`drive loom` は迫りで下がっているあいだである。ボード上で見る場合は `arduino-app-cli app logs ~/ArduinoApps/fly-memento/ --follow --tail 30`。
 
 スマホは同じネットワークで `http://<UNO Q のアドレス>:8000/` を開く。ページは Python 標準ライブラリが出している。起動ログに `バツ画面  http://<この機械のアドレス>:8000/` と出る。App Lab の web_ui ブリックは使っていない。脳と同じプロセスにある方が、ボタン1個には短い。
 
@@ -100,7 +100,7 @@ python3 robot/python/main.py --dry
 
 車輪の m/s から steps/s への倍率は fly-car の STS3032 換算（車輪径 60 mm、4096 steps/rev、上限 7000）である。床で計り直していない。FM90 の死角（前進 13 未満、後退シフト 36）は切ってある。シミュレーションの暗いバイアス 0.35 は実機では切ってある（`EXPLORE_BIAS = 0`）。fly-car と同じく、色が無いときは止る。その前進が要るときだけ 0.35 に戻す。
 
-バンパは付けていない。罰は画面のバツだけである。D2 は空いている。
+バンパは付けていない。罰は画面の「罰」、報酬は画面の「報酬」、急に広がった色は迫りである。迫りは画面で切れる。D2 は空いている。
 
 ## 正直な注記
 

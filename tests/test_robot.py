@@ -652,6 +652,9 @@ def _drive(brain, eyes, events, duration):
         dry=True,
         clock=_Clock(),
         on_tick=on_tick,
+        # A paper swap is a step in the fill. Leave the reflex off so this
+        # stays a test of the button and the round.
+        looming=False,
     )
     return phase
 
@@ -759,6 +762,7 @@ def test_spaced_red_writes_ltm_and_a_short_rest_does_not():
         dry=True,
         clock=_Clock(),
         on_tick=lambda elapsed: on_tick(elapsed, eyes=eyes),
+        looming=False,
     )
     assert early["ltm"] == 0.0
     status = spaced.status()
@@ -983,6 +987,235 @@ def test_start_api_defaults_to_red_and_rejects_unknown_colours():
         assert state["protocol"]["prompt"] == "青を見せて"
     finally:
         page.close()
+
+
+class ScriptEyes:
+    """Eye fills the test sets by hand. Nothing opens a camera."""
+
+    def __init__(self):
+        self.red = 0.0
+        self.blue = 0.0
+        self.fractions = {"red_l": 0.0, "red_r": 0.0, "blue_l": 0.0, "blue_r": 0.0}
+
+    def read(self):
+        self.fractions = {
+            "red_l": self.red,
+            "red_r": self.red,
+            "blue_l": self.blue,
+            "blue_r": self.blue,
+        }
+        left, right = pn_from_fractions(self.fractions)
+        return left, right, dict(self.fractions)
+
+    def close(self):
+        return None
+
+
+def _one_blue_jump(elapsed):
+    """A held blue panel, then one jump. The jump is the loom."""
+    if elapsed < 0.35:
+        return 0.0, 0.30
+    return 0.0, 0.95
+
+
+def _follow(eyes, levels):
+    def on_tick(elapsed):
+        eyes.red, eyes.blue = levels(elapsed)
+    return on_tick
+
+
+def _teach_levels(elapsed):
+    """Repeated blue looms, a steady blue, then a slow red that must not loom."""
+    if elapsed < 7.5:
+        cycle = elapsed % 1.2
+        return 0.0, (0.90 if cycle >= 0.7 else 0.25)
+    if elapsed < 8.5:
+        return 0.0, 0.80
+    if elapsed < 9.5:
+        return min(0.80, (elapsed - 8.5) * 0.80), 0.0
+    return 0.80, 0.0
+
+
+def test_reward_page_exposes_pam_and_the_looming_switch():
+    brain = make_brain(1, compression=1.0)
+    page = TrainUI(brain, host="127.0.0.1", port=0).start()
+    try:
+        base = f"http://127.0.0.1:{page.port}"
+        html = urllib.request.urlopen(base + "/", timeout=2).read().decode()
+        assert "報酬" in html
+        assert 'id="reward"' in html
+        assert "罰" in html
+        assert "R_S" in html and "R_L" in html
+        assert 'id="looming"' in html
+        assert "/reward" in html and "/looming" in html
+        urllib.request.urlopen(urllib.request.Request(base + "/reward", method="POST"), timeout=2)
+        assert brain.reward_pending
+        assert brain.shock_pending is False
+        brain.mb.eligibility[:] = 1.0
+        view = pn_code([0.5], [CS_PLUS_HUE])
+        brain.step(view, view, 0.02, bias=0.0)
+        brain.step(view, view, 0.02, bias=0.0)
+        state = json.loads(urllib.request.urlopen(base + "/state", timeout=2).read())
+        assert state["rewards"] == 1
+        assert state["shocks"] == 0
+        assert state["R_S"] > 0.2
+        assert state["R_L"] >= 0.0
+        assert state["approach"][0] > 0.1 and state["approach"][1] > 0.1
+        assert "avoid" in state and "S" in state and "ARM" in state and "LTM" in state
+        loom = state["looming"]
+        assert loom["enabled"] is True
+        assert loom["count"] == 0
+        assert loom["active"] is False
+        assert loom["color"] == ""
+        off = _post_json(base + "/looming", {"enabled": False})
+        assert off["ok"] is True
+        assert off["looming"]["enabled"] is False
+        state = json.loads(urllib.request.urlopen(base + "/state", timeout=2).read())
+        assert state["looming"]["enabled"] is False
+        toggled = _post_json(base + "/looming", {})
+        assert toggled["looming"]["enabled"] is True
+    finally:
+        page.close()
+
+
+def test_dry_loop_logs_a_reward(capsys):
+    brain = make_brain(0, compression=1.0)
+    brain.mb.eligibility[:] = 1.0
+    brain.request_reward()
+    eyes = Eyes()
+    eyes.frame = _solid(PAPER_RED)
+    motors = ListMotors()
+    run(brain=brain, eyes=eyes, motors=motors, port=0, duration=0.2, dry=True, looming=False)
+    text = capsys.readouterr().out
+    assert brain.n_rewards == 1
+    assert "rewarded yes" in text
+    assert "reward 1" in text
+    assert "loom -" in text
+
+
+def test_looming_retreat_shocks_when_enabled_and_stays_quiet_when_off():
+    retreat = wheel_pulses(-config.LOOMING_RETREAT_MPS, -config.LOOMING_RETREAT_MPS)
+    assert retreat[0] == retreat[1] < 0
+
+    brain = make_brain(0, compression=DEFAULT_COMPRESSION)
+    eyes = ScriptEyes()
+    motors = ListMotors()
+    page = TrainUI(brain, host="127.0.0.1", port=0)
+    try:
+        run(
+            brain=brain,
+            eyes=eyes,
+            motors=motors,
+            page=page,
+            duration=0.85,
+            dry=True,
+            clock=_Clock(),
+            on_tick=_follow(eyes, _one_blue_jump),
+            looming=True,
+        )
+    finally:
+        page.close()
+    moving = [command for command in motors.commands if command != (0, 0)]
+    assert moving
+    assert all(command == retreat for command in moving)
+    assert brain.n_shocks == 1
+    assert page.looming.count == 1
+    assert page.looming.color == "blue"
+    assert float(brain.mb.S.sum()) > 0.0
+
+    quiet = make_brain(0, compression=DEFAULT_COMPRESSION)
+    eyes = ScriptEyes()
+    motors = ListMotors()
+    page = TrainUI(quiet, host="127.0.0.1", port=0)
+    try:
+        run(
+            brain=quiet,
+            eyes=eyes,
+            motors=motors,
+            page=page,
+            duration=0.85,
+            dry=True,
+            clock=_Clock(),
+            on_tick=_follow(eyes, _one_blue_jump),
+            looming=False,
+        )
+    finally:
+        page.close()
+    assert quiet.n_shocks == 0
+    assert page.looming.count == 0
+    assert page.looming.color == ""
+    assert all(command == (0, 0) for command in motors.commands)
+
+
+def test_looming_blue_teaches_avoidance_and_reward_teaches_red_approach():
+    """Repeated looms punish blue. A later slow blue is still avoided.
+
+    A slow red is not a loom. The reward button then makes that red an
+    approach, and R_L consolidates in the single-trial window.
+    """
+    brain = make_brain(0, compression=DEFAULT_COMPRESSION)
+    eyes = ScriptEyes()
+    motors = ListMotors()
+    page = TrainUI(brain, host="127.0.0.1", port=0)
+    base = f"http://127.0.0.1:{page.port}"
+    seen = {}
+
+    def on_tick(elapsed):
+        eyes.red, eyes.blue = _teach_levels(elapsed)
+        if 8.15 <= elapsed < 8.22 and "blue_avoid" not in seen and motors.commands:
+            status = brain.status()
+            seen["blue_avoid"] = max(status["avoid"])
+            seen["blue_approach"] = max(status["approach"])
+            seen["blue_wheel"] = motors.commands[-1]
+            seen["reflex"] = page.looming.commanding()
+            seen["shocks"] = brain.n_shocks
+            seen["looms"] = page.looming.count
+        if elapsed >= 9.6 and "rewarded" not in seen:
+            urllib.request.urlopen(
+                urllib.request.Request(base + "/reward", method="POST"), timeout=2
+            )
+            seen["rewarded"] = True
+        if 10.4 <= elapsed < 10.48 and "red_wheel" not in seen and motors.commands:
+            status = brain.status()
+            seen["red_approach"] = max(status["approach"])
+            seen["red_avoid"] = max(status["avoid"])
+            seen["red_wheel"] = motors.commands[-1]
+            seen["red_reflex"] = page.looming.commanding()
+
+    try:
+        run(
+            brain=brain,
+            eyes=eyes,
+            motors=motors,
+            page=page,
+            duration=12.6,
+            dry=True,
+            clock=_Clock(),
+            on_tick=on_tick,
+            looming=True,
+        )
+    finally:
+        page.close()
+
+    assert seen["looms"] >= 4
+    assert seen["shocks"] == seen["looms"]
+    assert seen["reflex"] is False
+    assert seen["blue_avoid"] > 0.15
+    assert seen["blue_approach"] < seen["blue_avoid"]
+    assert seen["blue_wheel"][0] < 0 and seen["blue_wheel"][1] < 0
+    assert brain.n_rewards == 1
+    assert seen["red_reflex"] is False
+    assert seen["red_approach"] > 0.1
+    assert seen["red_avoid"] < seen["red_approach"]
+    assert seen["red_wheel"][0] > 0 and seen["red_wheel"][1] > 0
+    # The red ramp was slow, so the last loom is still the blue one.
+    assert page.looming.color == "blue"
+    assert page.looming.count == seen["looms"]
+    status = brain.status()
+    assert status["rewards"] == 1
+    assert status["R_S"] > 0.01
+    assert status["R_L"] > 0.02
+    assert status["shocks"] == seen["shocks"]
 
 
 def _post_json(url, payload):
