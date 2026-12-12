@@ -1,8 +1,9 @@
 """Automatic spaced, massed, or single training.
 
 The human still holds the papers up. This drives the round state machine,
-the on-screen prompt, and the shocks while red is actually in view.
-Durations are biological minutes divided by the brain's compression.
+the on-screen prompt, and the shocks while the punished color is actually
+in view. Red is punished unless the page asks for blue. Durations are
+biological minutes divided by the brain's compression.
 """
 
 from __future__ import annotations
@@ -32,23 +33,41 @@ class ProtocolError(ValueError):
     """The requested protocol is not one this page can run."""
 
 
-def phase_plan(kind: str, rounds: int, compression: float) -> list[tuple[str, float]]:
-    """Phase name and robot-seconds, including the immediate and next-day tests."""
+PUNISH_COLORS = ("red", "blue")
+
+
+def punish_color(value: object) -> str:
+    """Return ``red`` or ``blue``. Any other name is rejected."""
+    if isinstance(value, str) and value in PUNISH_COLORS:
+        return value
+    raise ProtocolError("罰の色は赤か青です。")
+
+
+def phase_plan(
+    kind: str, rounds: int, compression: float, punish: str = "red"
+) -> list[tuple[str, float]]:
+    """Phase name and robot-seconds, including the immediate and next-day tests.
+
+    The punished color is shown first. Omitting ``punish`` keeps the historical
+    red-then-blue order.
+    """
     if kind not in KINDS:
         raise ProtocolError("手順は分散、集中、1回のいずれかです。")
     if isinstance(rounds, bool) or not isinstance(rounds, int):
         raise ProtocolError("周の数は 1 から 20 です。")
     if rounds < 1 or rounds > 20:
         raise ProtocolError("周の数は 1 から 20 です。")
-    red = robot_seconds(PROTOCOL["red"], compression)
-    blue = robot_seconds(PROTOCOL["blue"], compression)
+    chosen = punish_color(punish)
+    safe = "blue" if chosen == "red" else "red"
+    hot = robot_seconds(PROTOCOL[chosen], compression)
+    cold = robot_seconds(PROTOCOL[safe], compression)
     rest = robot_seconds(PROTOCOL[KINDS[kind]["rest"]], compression)
     test = robot_seconds(PROTOCOL["test"], compression)
     day = robot_seconds(PROTOCOL["next_day"], compression)
     plan: list[tuple[str, float]] = []
     for index in range(rounds):
-        plan.append(("red", red))
-        plan.append(("blue", blue))
+        plan.append((chosen, hot))
+        plan.append((safe, cold))
         if index < rounds - 1 and rest > 0.0:
             plan.append(("rest", rest))
     plan.append(("test", test))
@@ -76,6 +95,7 @@ class AutoProtocol:
         self.save = save
         self.running = False
         self.kind = ""
+        self.punish = "red"
         self.rounds = 0
         self.round_index = 0
         self.phase = "idle"
@@ -91,11 +111,15 @@ class AutoProtocol:
         self.saved = ""
         self.error = ""
 
-    def start(self, kind: str, rounds: int = 5, cue: bool = False, plan=None) -> None:
+    def start(
+        self, kind: str, rounds: int = 5, cue: bool = False, plan=None, punish: str = "red"
+    ) -> None:
+        # Reject a bad color before halting a run that is already going.
+        chosen = punish_color(punish)
         if self.running:
             self.halt()
         if plan is None:
-            plan = phase_plan(kind, int(rounds), self.brain.compression)
+            plan = phase_plan(kind, int(rounds), self.brain.compression, punish=chosen)
             rounds = int(rounds)
         else:
             if kind not in KINDS:
@@ -103,6 +127,7 @@ class AutoProtocol:
             plan = list(plan)
             rounds = int(rounds)
         self.kind = kind
+        self.punish = chosen
         self.rounds = rounds
         self.plan = plan
         self.index = 0
@@ -140,15 +165,16 @@ class AutoProtocol:
         self.in_view = 0.0
         self.phase = "idle"
 
-    def tick(self, dt: float, red_seen: bool) -> None:
+    def tick(self, dt: float, red_seen: bool, blue_seen: bool = False) -> None:
         if not self.running:
             return
         dt = float(dt)
         if dt <= 0.0:
             return
         self.clock += dt
-        if self.phase == "red":
-            self._maybe_punish(dt, bool(red_seen))
+        if self.phase == self.punish:
+            seen = red_seen if self.punish == "red" else blue_seen
+            self._maybe_punish(dt, bool(seen))
         self.left -= dt
         if self.left <= 1e-8:
             self._advance()
@@ -157,6 +183,7 @@ class AutoProtocol:
         return {
             "running": bool(self.running),
             "kind": self.kind,
+            "punish": self.punish,
             "label": KINDS.get(self.kind, {}).get("label", ""),
             "phase": self.phase,
             "prompt": PROMPTS.get(self.phase, ""),
@@ -170,8 +197,8 @@ class AutoProtocol:
             "error": self.error,
         }
 
-    def _maybe_punish(self, dt: float, red_seen: bool) -> None:
-        if not red_seen:
+    def _maybe_punish(self, dt: float, seen: bool) -> None:
+        if not seen:
             self.in_view = 0.0
             return
         self.in_view += dt
@@ -220,16 +247,18 @@ class AutoProtocol:
 
     def _enter(self, name: str, length: float) -> None:
         previous = self.phase
-        if name == "red":
-            # A new round. Close the previous one first so the gap is the rest
-            # (or ~0 when the protocol has no rest).
+        if name == self.punish:
+            # A new round, on whichever color is punished. Close the previous
+            # one first so the gap is the rest (or ~0 when the protocol has no rest).
             if self.brain.in_cycle:
                 self.brain.end_cycle()
             self.brain.begin_cycle()
-            self.round_index = 1 + sum(1 for phase, _length in self.plan[: self.index] if phase == "red")
+            self.round_index = 1 + sum(
+                1 for phase, _length in self.plan[: self.index] if phase == self.punish
+            )
             self.in_view = 0.0
             self.next_punish = self.clock
-        elif name == "blue":
+        elif name in PUNISH_COLORS:
             self.in_view = 0.0
         else:
             if self.brain.in_cycle:
@@ -240,6 +269,7 @@ class AutoProtocol:
         self.cue_seq += 1
         print(
             f"protocol {self.kind} {previous} -> {name} "
-            f"round {self.round_index}/{self.rounds} left {float(length):.2f}s {PROMPTS.get(name, '')}",
+            f"round {self.round_index}/{self.rounds} left {float(length):.2f}s "
+            f"{PROMPTS.get(name, '')} punish {self.punish}",
             flush=True,
         )

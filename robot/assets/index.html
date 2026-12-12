@@ -87,6 +87,12 @@
       <option value="massed">集中</option>
       <option value="single">1回</option>
     </select>
+    <label>罰する色
+      <select id="punish-color">
+        <option value="red" selected>赤</option>
+        <option value="blue">青</option>
+      </select>
+    </label>
     <label>周 <input id="rounds" type="number" min="1" max="20" value="5"></label>
     <label><input id="cue" type="checkbox" checked> 音</label>
   </div>
@@ -135,6 +141,7 @@ const osc = document.getElementById("osc");
 const kind = document.getElementById("kind");
 const rounds = document.getElementById("rounds");
 const cue = document.getElementById("cue");
+const punishColor = document.getElementById("punish-color");
 const notice = document.getElementById("notice");
 let lastCue = -1;
 let audioCtx = null;
@@ -159,7 +166,8 @@ document.getElementById("auto-start").addEventListener("click", () => {
   post("/protocol/start", {
     protocol: kind.value,
     rounds: Number(rounds.value),
-    cue: cue.checked
+    cue: cue.checked,
+    punish: punishColor.value
   }).then(showError);
 });
 document.getElementById("auto-abort").addEventListener("click", () => {
@@ -272,13 +280,20 @@ function loadList() {
 function refresh() {
   fetch("/state").then(r => r.json()).then(s => {
     const t = s.timings || {};
+    const p = s.protocol || {};
+    if (document.activeElement !== punishColor && p.punish && p.phase && p.phase !== "idle") {
+      punishColor.value = p.punish;
+    }
+    const punishBlue = punishColor.value === "blue";
+    const hot = punishBlue ? "青" : "赤";
+    const cold = punishBlue ? "赤" : "青";
     document.getElementById("intro").textContent =
-      "赤を見ているあいだに押す。見ていた細胞だけが罰を覚える。青は罰なし。不応期は " +
+      hot + "を見ているあいだに押す。見ていた細胞だけが罰を覚える。" + cold + "は罰なし。不応期は " +
       Number(t.refractory_s || 0).toFixed(2) + " 秒。見せてから " +
       Number(t.in_view_s || 0).toFixed(2) + " 秒たって、" +
       Number(t.punish_every_s || 0).toFixed(2) + " 秒おき。";
     document.getElementById("guide").textContent =
-      "バツは周の外でも効く。休息の表示は罰を止めていない。赤なら S と ARM が増え、LTM は増えない。" +
+      "バツは周の外でも効く。休息の表示は罰を止めていない。" + hot + "なら S と ARM が増え、LTM は増えない。" +
       "LTM は、周を終えて " + Math.round(t.rest_spaced_s || 0) + " 秒休み、もう一周終えたあとの " +
       Math.round(t.win_s || 0) + " 秒で増える。";
     const roundsN = Math.max(1, Number(rounds.value) || 1);
@@ -318,7 +333,6 @@ function refresh() {
     if (document.activeElement !== eps) eps.checked = s.eps;
     if (document.activeElement !== osc) osc.checked = s.osc;
 
-    const p = s.protocol || {};
     const banner = document.getElementById("banner");
     const show = p.prompt && p.phase && p.phase !== "idle";
     banner.className = show ? "on " + p.phase : "";
