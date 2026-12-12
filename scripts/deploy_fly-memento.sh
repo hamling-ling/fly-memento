@@ -88,6 +88,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# The whole robot/ tree is copied, including a new file under python/.
+# require_archive names the members the app cannot start without.
 tar -C "$root/robot" \
   --exclude='__pycache__' \
   --exclude='*.pyc' \
@@ -127,6 +129,7 @@ require_archive "$robot_listing" \
   app.yaml \
   python/main.py \
   python/bootstrap.py \
+  python/camera.py \
   python/trace.py \
   python/config.py \
   sketch/sketch.ino \
