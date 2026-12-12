@@ -2,6 +2,7 @@
 
     python -m sim
     python -m sim --seeds 2 --trials 8 --quick
+    python -m sim --valence
 
 ``--quick`` keeps spaced and massed, wild type only, and tests only the
 naive and 72 h points. The full command is the one that writes the table
@@ -20,6 +21,7 @@ from pathlib import Path
 from brain.constants import DEFAULT_COMPRESSION
 from sim.experiment import DEFAULT_CONDITIONS, TESTS, run_experiment
 from sim.figure import ORDER, write_figure
+from sim.valence import main as valence_main
 
 ARCHIVED_72H = {"spaced": 69.7, "massed": 44.7}
 NAMES = {
@@ -40,6 +42,11 @@ def _parser():
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--out", type=Path, default=Path("sim/out"))
     parser.add_argument("--quick", action="store_true", help="WT only, naive and 72 h")
+    parser.add_argument(
+        "--valence",
+        action="store_true",
+        help="PAM retention and MBON-valence arena paths, instead of the PI table",
+    )
     return parser
 
 
@@ -127,6 +134,8 @@ def _write_csv(rows, path: Path):
 
 def main(argv=None):
     args = _parser().parse_args(argv)
+    if args.valence:
+        return valence_main(["--seed", "1", "--out", str(args.out)])
     if args.quick:
         conditions = [("spaced", "WT"), ("massed", "WT")]
         tests = [(4320, "72h")]

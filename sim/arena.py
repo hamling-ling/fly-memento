@@ -61,7 +61,18 @@ class Agent:
         self.heading = np.pi / 2
         self.noise[:] = 0.0
 
-    def drive(self, world, seconds, dt=0.02, in_train=False, record=False, stop_r=0.12, stop_on_choice=False):
+    def drive(
+        self,
+        world,
+        seconds,
+        dt=0.02,
+        in_train=False,
+        record=False,
+        stop_r=0.12,
+        stop_on_choice=False,
+        noise=True,
+        stop_on_wall=False,
+    ):
         trace = []
         bumps = 0
         last_bump = -9.0
@@ -79,9 +90,13 @@ class Agent:
         for i in range(steps):
             pn_left, pn_right = eye_intensity(self.pos, self.heading, world.lights, self.rng)
             _al, _ar, wheel_left, wheel_right = self.brain.sense(pn_left, pn_right)
-            self.noise += dt / 0.5 * (-self.noise) + 0.25 * VMAX * np.sqrt(2 * dt / 0.5) * self.rng.standard_normal(2)
-            wheel_left += self.noise[0]
-            wheel_right += self.noise[1]
+            if noise:
+                self.noise += (
+                    dt / 0.5 * (-self.noise)
+                    + 0.25 * VMAX * np.sqrt(2 * dt / 0.5) * self.rng.standard_normal(2)
+                )
+                wheel_left += self.noise[0]
+                wheel_right += self.noise[1]
             speed = (wheel_left + wheel_right) / 2.0
             # TRACK is fly-car's 0.12 m, not CHASSIS_REAR_TRACK_M (9.75 cm).
             omega = (wheel_right - wheel_left) / TRACK
@@ -92,15 +107,19 @@ class Agent:
                 new[1] = world.bar[1]
                 hit = True
             width, height = world.size
-            new = np.clip(new, [-width / 2, -height / 2], [width / 2, height / 2])
+            limited = np.clip(new, [-width / 2, -height / 2], [width / 2, height / 2])
+            walled = bool(np.any(np.abs(limited - new) > 1e-9))
+            new = limited
             self.pos = new
             if hit and self.brain.t - last_bump >= self.brain.refractory_s:
                 self.brain.request_shock()
                 bumps += 1
                 last_bump = self.brain.t
             step = self.brain.integrate(body_dt, in_train=in_train)
-            if record and i % 5 == 0:
+            if record and (i % 5 == 0 or (walled and stop_on_wall)):
                 trace.append((self.brain.t, self.pos[0], self.pos[1], self.heading, step.avoid_left, step.avoid_right, float(hit)))
+            if walled and stop_on_wall:
+                break
             if choice is None and world.bar is None:
                 for index, (x, y, _hue) in enumerate(world.lights):
                     if np.hypot(x - self.pos[0], y - self.pos[1]) < stop_r:

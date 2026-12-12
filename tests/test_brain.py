@@ -36,6 +36,8 @@ def test_step_is_deterministic():
     assert np.array_equal(first.mb.S, second.mb.S)
     assert np.array_equal(first.mb.A, second.mb.A)
     assert np.array_equal(first.mb.L, second.mb.L)
+    assert np.array_equal(first.mb.R_S, second.mb.R_S)
+    assert np.array_equal(first.mb.R_L, second.mb.R_L)
     assert np.array_equal(first.dan.D, second.dan.D)
     assert first.t == pytest.approx(second.t)
 
@@ -45,9 +47,9 @@ def test_state_size_matches_the_mcu_budget():
     assert brain.mb.S.shape == (3, N_KC)
     assert brain.mb.S.dtype == np.float32
     assert brain.mb.idx.dtype == np.uint8
-    assert mcu_state_bytes() == 4488
-    assert flops_per_step() == 9558
-    assert sum(flop_budget().values()) == 9558
+    assert mcu_state_bytes() == 5688
+    assert flops_per_step() == 11358
+    assert sum(flop_budget().values()) == 11358
     # Live arrays are the traces the budget counts, minus the 64-byte pad
     # and plus nothing else of substance. Claws are uint8, so they match.
     assert brain.state_nbytes() == mcu_state_bytes() - 64 - 6 * 4 + brain.dan.D.nbytes + brain.dan.a.nbytes
@@ -129,7 +131,13 @@ def test_approach_is_crossed():
     dark = _dark()
     right = _dark()
     right[8] = 0.5
-    left_speed, right_speed = wheel_speeds(dark, right, 0.0, 0.0)
+    # Brightness alone does not steer. PAM approach on the right eye does,
+    # and it speeds the left wheel (Braitenberg 2b).
+    held_left, held_right = wheel_speeds(dark, right, 0.0, 0.0, bias=0.0)
+    assert held_left == 0.0 and held_right == 0.0
+    left_speed, right_speed = wheel_speeds(
+        dark, right, 0.0, 0.0, bias=0.0, approach_left=0.0, approach_right=0.8
+    )
     assert left_speed > right_speed
 
 
@@ -165,8 +173,12 @@ def test_one_sided_avoidance_turns_away():
     assert 0.5 * (left + right) < 0.06
 
 
-def test_naive_red_still_approaches():
+def test_naive_colour_is_neutral_and_a_reward_approaches():
     view = _both_bright()
     left, right = wheel_speeds(view, view, 0.0, 0.0, bias=0.0)
+    assert left == 0.0 and right == 0.0
+    left, right = wheel_speeds(
+        view, view, 0.0, 0.0, bias=0.0, approach_left=1.0, approach_right=1.0
+    )
     assert left > 0.0 and right > 0.0
     assert abs(left - right) < 1e-9

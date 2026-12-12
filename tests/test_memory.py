@@ -59,10 +59,14 @@ def test_restore_then_matches_the_brain_that_kept_running():
     assert np.array_equal(brain.mb.S, other.mb.S)
     assert np.array_equal(brain.mb.A, other.mb.A)
     assert np.array_equal(brain.mb.L, other.mb.L)
+    assert np.array_equal(brain.mb.R_S, other.mb.R_S)
+    assert np.array_equal(brain.mb.R_L, other.mb.R_L)
+    assert np.array_equal(brain.mb.R_tag, other.mb.R_tag)
     assert np.array_equal(brain.mb.eligibility, other.mb.eligibility)
     assert np.array_equal(brain.dan.D, other.dan.D)
     assert np.array_equal(brain.dan.a, other.dan.a)
     assert brain.n_shocks == other.n_shocks
+    assert brain.n_rewards == other.n_rewards
     assert brain.t == pytest.approx(other.t)
     assert brain.in_cycle == other.in_cycle
     assert brain.mb.cycle_ends == pytest.approx(other.mb.cycle_ends)
