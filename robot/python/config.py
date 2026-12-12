@@ -14,6 +14,19 @@ def _env_float(name: str, default: float) -> float:
     return float(raw)
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    """``default`` when ``name`` is unset or blank. Otherwise a flag.
+
+    ``1`` and ``true`` are true, in any case. Every other text is false,
+    including ``0`` and ``false``. Read once, at import. A running app
+    keeps the value it started with.
+    """
+    raw = os.environ.get(name)
+    if raw is None or raw.strip() == "":
+        return bool(default)
+    return raw.strip().lower() in {"1", "true"}
+
+
 # Measured chassis. Rear track is 9.75 cm between the rear wheels, wheelbase
 # is 8.0 cm from the rear axle to the front axle. The steps map uses the
 # kit's nominal 60 mm wheel diameter (see pulse.py). The yaw cap uses
@@ -61,6 +74,13 @@ COLOR_GAIN = 1.0
 # drive. Leave this at 0 unless that wander is wanted; 0.35 turns the old
 # creep back on. Nothing under it is dropped by a motor dead zone.
 EXPLORE_BIAS = 0.0
+
+# Held symmetric-avoidance yaw. The brain still runs ``update_avoid_spin``
+# and the arena still turns. The robot, by default, drops that yaw and
+# reverses straight when a punished colour is centred. ``1`` or ``true``
+# in FLY_MEMENTO_AVOID_SPIN puts the held spin back on the wheels.
+# Read once, at import, like the other knobs.
+AVOID_SPIN = _env_bool("FLY_MEMENTO_AVOID_SPIN", False)
 
 # Robot-only multiplier on the brain's wheel speeds. The brain and the
 # arena stay at VMAX (0.06 m/s). 3.0 commands 0.18 m/s, which is

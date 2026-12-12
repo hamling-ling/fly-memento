@@ -1,8 +1,10 @@
 """Colour hooks, the punish page, and one dry step of the Linux-side loop."""
 
+import importlib
 import json
 import urllib.error
 import urllib.request
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -23,6 +25,7 @@ from colors import (
     eye_fractions,
     pn_from_fractions,
 )
+import config
 from config import (
     EXPLORE_BIAS,
     OMEGA_SAFE,
@@ -30,9 +33,10 @@ from config import (
     SPEED_SCALE,
     STEER_GAIN,
     WHEEL_STOP_MPS,
+    _env_bool,
     _env_float,
 )
-from main import run
+from main import run, wheel_command
 from motors import ListMotors
 from pulse import MAX_STEPS, command_speeds, settle_speeds, wheel_pulses
 from train_ui import TrainUI
@@ -322,8 +326,8 @@ def test_approach_shrinks_the_difference_and_avoid_does_not():
     assert abs(0.5 * (avoid_l + avoid_r) - scaled_mean) < 1e-9
     assert abs((avoid_r - avoid_l) - scaled_diff) < 1e-9
 
-    # Retreat plus the held spin. drive_name omits spin, as main.py does,
-    # and still says avoid, so the turn is not shrunk.
+    # Retreat plus the held spin, labelled avoid. The difference is not
+    # shrunk. The robot's own command drops this yaw unless AVOID_SPIN.
     red_l, red_r = pn_from_fractions({"red_l": 1.0, "red_r": 1.0, "blue_l": 0.0, "blue_r": 0.0})
     spin_l, spin_r = wheel_speeds(red_l, red_r, 0.9, 0.9, bias=0.0, spin=1.0)
     assert spin_l < 0.0 and spin_r < 0.0
@@ -335,6 +339,143 @@ def test_approach_shrinks_the_difference_and_avoid_does_not():
     # An approach label on this reversing pair would have halved the difference.
     shaped_l, shaped_r = _robot(spin_l, spin_r, "approach")
     assert abs((shaped_r - shaped_l) - (spin_r - spin_l) * SPEED_SCALE * STEER_GAIN) < 1e-9
+
+
+def _filled(colour):
+    fractions = {"red_l": 0.0, "red_r": 0.0, "blue_l": 0.0, "blue_r": 0.0}
+    fractions[f"{colour}_l"] = 1.0
+    fractions[f"{colour}_r"] = 1.0
+    return pn_from_fractions(fractions)
+
+
+def _avoid_step(colour, avoid_left, avoid_right, spin):
+    """The brain pair, including the held spin the robot may then drop."""
+    pn_left, pn_right = _filled(colour)
+    step_left, step_right = wheel_speeds(
+        pn_left, pn_right, avoid_left, avoid_right, bias=EXPLORE_BIAS, spin=spin
+    )
+    step = SimpleNamespace(
+        avoid_left=avoid_left,
+        avoid_right=avoid_right,
+        wheel_left=step_left,
+        wheel_right=step_right,
+    )
+    return pn_left, pn_right, step
+
+
+def test_avoid_spin_defaults_off(monkeypatch):
+    assert config.AVOID_SPIN is False
+    assert _env_bool("FLY_MEMENTO_AVOID_SPIN_UNSET", False) is False
+    monkeypatch.setenv("FLY_MEMENTO_AVOID_SPIN", "  ")
+    assert _env_bool("FLY_MEMENTO_AVOID_SPIN", False) is False
+    monkeypatch.setenv("FLY_MEMENTO_AVOID_SPIN", "1")
+    assert _env_bool("FLY_MEMENTO_AVOID_SPIN", False) is True
+    monkeypatch.setenv("FLY_MEMENTO_AVOID_SPIN", "true")
+    assert _env_bool("FLY_MEMENTO_AVOID_SPIN", False) is True
+    monkeypatch.setenv("FLY_MEMENTO_AVOID_SPIN", "TRUE")
+    assert _env_bool("FLY_MEMENTO_AVOID_SPIN", False) is True
+    monkeypatch.setenv("FLY_MEMENTO_AVOID_SPIN", "0")
+    assert _env_bool("FLY_MEMENTO_AVOID_SPIN", False) is False
+    monkeypatch.setenv("FLY_MEMENTO_AVOID_SPIN", "false")
+    assert _env_bool("FLY_MEMENTO_AVOID_SPIN", False) is False
+
+
+def test_centred_avoidance_reverses_straight():
+    """A punished colour filling both eyes backs up with no held spin."""
+    assert config.AVOID_SPIN is False
+    for colour in ("red", "blue"):
+        pn_left, pn_right, step = _avoid_step(colour, 0.9, 0.9, spin=1.0)
+        # The brain pair still yaws. The robot command must not.
+        assert step.wheel_left != step.wheel_right
+        v_left, v_right, source = wheel_command(pn_left, pn_right, step, 1.0)
+        plain_l, plain_r = wheel_speeds(
+            pn_left, pn_right, 0.9, 0.9, bias=EXPLORE_BIAS, spin=0.0
+        )
+        assert plain_l == plain_r and plain_l < 0.0
+        assert (v_left, v_right) == _robot(plain_l, plain_r, "avoid")
+        assert v_left == v_right
+        assert v_left < 0.0
+        assert source == "avoid"
+
+
+def test_off_centre_avoidance_turns_away_from_the_stronger_eye():
+    """Inside the old spin band, only the ipsilateral difference remains.
+
+    A faster right wheel is a left turn, away from the right eye. Both
+    wheels stay in reverse.
+    """
+    assert config.AVOID_SPIN is False
+    for colour in ("red", "blue"):
+        for avoid_left, avoid_right in ((0.70, 0.90), (0.90, 0.70)):
+            # The brain would hold a spin here (|right - left| < 0.25).
+            held = 1.0 if avoid_right >= avoid_left else -1.0
+            pn_left, pn_right, step = _avoid_step(colour, avoid_left, avoid_right, spin=held)
+            assert step.wheel_left != step.wheel_right
+            v_left, v_right, source = wheel_command(pn_left, pn_right, step, held)
+            plain_l, plain_r = wheel_speeds(
+                pn_left, pn_right, avoid_left, avoid_right, bias=EXPLORE_BIAS, spin=0.0
+            )
+            assert (v_left, v_right) == _robot(plain_l, plain_r, "avoid")
+            assert v_left < 0.0 and v_right < 0.0
+            assert source == "avoid"
+            if avoid_right > avoid_left:
+                assert v_right > v_left
+            else:
+                assert v_left > v_right
+
+
+def test_approach_and_idle_are_unchanged_without_the_held_spin(monkeypatch):
+    pn_left, pn_right = _filled("red")
+    step_l, step_r = wheel_speeds(pn_left, pn_right, 0.0, 0.0, bias=EXPLORE_BIAS, spin=0.0)
+    step = SimpleNamespace(avoid_left=0.0, avoid_right=0.0, wheel_left=step_l, wheel_right=step_r)
+    forward = wheel_command(pn_left, pn_right, step, 0.0)
+    assert forward[0] == forward[1]
+    assert forward[0] > 0.0
+    assert forward[2] == "approach"
+    assert (forward[0], forward[1]) == _robot(step_l, step_r, "approach")
+
+    dark = np.zeros(10, np.float32)
+    idle = SimpleNamespace(avoid_left=0.0, avoid_right=0.0, wheel_left=0.0, wheel_right=0.0)
+    assert wheel_command(dark, dark, idle, 0.0) == (0.0, 0.0, "none")
+
+    # The brain applies no spin on approach or idle, so the flag changes nothing.
+    monkeypatch.setattr(config, "AVOID_SPIN", True)
+    assert wheel_command(pn_left, pn_right, step, 0.0) == forward
+    assert wheel_command(dark, dark, idle, 0.0) == (0.0, 0.0, "none")
+
+
+def test_avoid_spin_env_restores_the_held_turn(monkeypatch):
+    for raw in ("1", "true"):
+        monkeypatch.setenv("FLY_MEMENTO_AVOID_SPIN", raw)
+        importlib.reload(config)
+        try:
+            assert config.AVOID_SPIN is True
+            pn_left, pn_right, step = _avoid_step("red", 0.9, 0.9, spin=1.0)
+            v_left, v_right, source = wheel_command(pn_left, pn_right, step, 1.0)
+            assert v_left != v_right
+            assert v_right > v_left
+            assert v_left < 0.0 and v_right < 0.0
+            assert source == "avoid"
+            assert (v_left, v_right) == _robot(step.wheel_left, step.wheel_right, "avoid")
+
+            # At the spin threshold the retreat has not yet beaten approach.
+            # Counting the held yaw is what makes the name ``avoid``.
+            mild_l, mild_r, mild = _avoid_step("blue", 0.35, 0.35, spin=1.0)
+            mild_v_l, mild_v_r, mild_source = wheel_command(mild_l, mild_r, mild, 1.0)
+            assert mild_v_l != mild_v_r
+            assert mild_source == "avoid"
+            assert (mild_v_l, mild_v_r) == _robot(mild.wheel_left, mild.wheel_right, "avoid")
+        finally:
+            monkeypatch.delenv("FLY_MEMENTO_AVOID_SPIN", raising=False)
+            importlib.reload(config)
+        assert config.AVOID_SPIN is False
+
+    # Same mild pair with the flag off is straight approach, not a turn.
+    pn_left, pn_right, step = _avoid_step("blue", 0.35, 0.35, spin=1.0)
+    v_left, v_right, source = wheel_command(pn_left, pn_right, step, 1.0)
+    assert v_left == v_right
+    assert v_left > 0.0
+    assert source == "approach"
 
 
 def test_yaw_cap_keeps_the_mean_and_enforces_omega_safe():
