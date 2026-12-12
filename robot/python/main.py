@@ -27,8 +27,9 @@ bootstrap.install()
 
 import numpy as np
 
+import config
 from brain.brain import make_brain
-from brain.wheels import drive_name
+from brain.wheels import drive_name, update_avoid_spin, wheel_speeds
 from colors import FRACTION_FLOOR, Eyes
 from config import (
     COLOR_GAIN,
@@ -61,6 +62,63 @@ def _mbon_triple(brain, pn) -> tuple[float, float, float]:
     kenyon, _salience = brain.mb.kenyon(pn)
     values = brain.mb.mbon(kenyon)
     return (float(values[0]), float(values[1]), float(values[2]))
+
+
+def wheel_command(pn_left, pn_right, step, stored_spin):
+    """Metres per second for the sketch, and the drive name.
+
+    ``step.wheel_left`` and ``step.wheel_right`` already include the held
+    symmetric-avoidance spin. Unless ``config.AVOID_SPIN`` is set, the
+    robot recomputes the pair with that yaw at 0, so a centred punished
+    colour reverses straight. The name uses the same spin the wheels
+    used. Retreat then stays ``avoid``, and the held turn is not labelled
+    as approach.
+    """
+    if config.AVOID_SPIN:
+        brain_left = float(step.wheel_left)
+        brain_right = float(step.wheel_right)
+        # ``stored_spin`` is what this step remembered. Asking again does
+        # not write the brain. It returns the yaw this step actually added,
+        # which is 0 when the eyes disagree enough to leave the turn to
+        # the differential.
+        _stored, spin = update_avoid_spin(stored_spin, step.avoid_left, step.avoid_right)
+    else:
+        brain_left, brain_right = wheel_speeds(
+            pn_left,
+            pn_right,
+            step.avoid_left,
+            step.avoid_right,
+            bias=EXPLORE_BIAS,
+            spin=0.0,
+        )
+        spin = 0.0
+    if brain_left == 0.0 and brain_right == 0.0:
+        source = "none"
+    else:
+        source = drive_name(
+            pn_left,
+            pn_right,
+            step.avoid_left,
+            step.avoid_right,
+            EXPLORE_BIAS,
+            spin,
+        )
+    # Robot only. The brain pair stays inside VMAX. Scale it, shrink
+    # an approach's wheel difference, then cap yaw on the measured
+    # rear track. The log and the sketch both see this pair.
+    v_left, v_right = command_speeds(
+        brain_left,
+        brain_right,
+        source,
+        SPEED_SCALE,
+        STEER_GAIN,
+        OMEGA_SAFE,
+        REAR_TRACK_M,
+        WHEEL_STOP_MPS,
+    )
+    if v_left == 0.0 and v_right == 0.0:
+        source = "none"
+    return v_left, v_right, source
 
 
 def _busy(step, pulses, fractions, punished, mode) -> bool:
@@ -151,27 +209,9 @@ def run(brain=None, eyes=None, motors=None, port=PORT, duration=None, dry=False,
                 status = None if step is None else brain.status()
             if step is None or status is None:
                 continue
-            brain_left = float(step.wheel_left)
-            brain_right = float(step.wheel_right)
-            if brain_left == 0.0 and brain_right == 0.0:
-                source = "none"
-            else:
-                source = drive_name(pn_left, pn_right, step.avoid_left, step.avoid_right, EXPLORE_BIAS)
-            # Robot only. The brain pair stays inside VMAX. Scale it, shrink
-            # an approach's wheel difference, then cap yaw on the measured
-            # rear track. The log and the sketch both see this pair.
-            v_left, v_right = command_speeds(
-                brain_left,
-                brain_right,
-                source,
-                SPEED_SCALE,
-                STEER_GAIN,
-                OMEGA_SAFE,
-                REAR_TRACK_M,
-                WHEEL_STOP_MPS,
+            v_left, v_right, source = wheel_command(
+                pn_left, pn_right, step, brain.avoid_spin
             )
-            if v_left == 0.0 and v_right == 0.0:
-                source = "none"
             pulses = wheel_pulses(v_left, v_right)
             motors.send(*pulses)
             heartbeat = next_log.tick(now)
