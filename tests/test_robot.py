@@ -347,11 +347,12 @@ def test_approach_shrinks_the_difference_and_avoid_does_not():
 
     # Retreat plus the held spin, labelled avoid. The difference is not
     # shrunk. The robot's own command drops this yaw unless AVOID_SPIN.
+    # 0.35 keeps one wheel inside the clip, so the spin is still a difference.
     red_l, red_r = pn_from_fractions({"red_l": 1.0, "red_r": 1.0, "blue_l": 0.0, "blue_r": 0.0})
-    spin_l, spin_r = wheel_speeds(red_l, red_r, 0.9, 0.9, bias=0.0, spin=1.0)
+    spin_l, spin_r = wheel_speeds(red_l, red_r, 0.35, 0.35, bias=0.0, spin=1.0)
     assert spin_l < 0.0 and spin_r < 0.0
     assert abs(spin_r - spin_l) > 1e-3
-    assert drive_name(red_l, red_r, 0.9, 0.9, 0.0) == "avoid"
+    assert drive_name(red_l, red_r, 0.35, 0.35, 0.0) == "avoid"
     got_l, got_r = _robot(spin_l, spin_r, "avoid")
     assert abs(0.5 * (got_l + got_r) - 0.5 * (spin_l + spin_r) * SPEED_SCALE) < 1e-9
     assert abs((got_r - got_l) - (spin_r - spin_l) * SPEED_SCALE) < 1e-9
@@ -412,9 +413,10 @@ def test_centred_avoidance_reverses_straight():
     """A punished colour filling both eyes backs up with no held spin."""
     assert config.AVOID_SPIN is False
     for colour in ("red", "blue"):
+        # Saturated avoidance clips the brain's held spin as well.
         pn_left, pn_right, step = _avoid_step(colour, 0.9, 0.9, spin=1.0)
-        # The brain pair still yaws. The robot command must not.
-        assert step.wheel_left != step.wheel_right
+        assert step.wheel_left == step.wheel_right
+        assert step.wheel_left < 0.0
         v_left, v_right, source = wheel_command(pn_left, pn_right, step, 1.0)
         plain_l, plain_r = wheel_speeds(
             pn_left, pn_right, 0.9, 0.9, bias=EXPLORE_BIAS, spin=0.0
@@ -424,17 +426,29 @@ def test_centred_avoidance_reverses_straight():
         assert v_left == v_right
         assert v_left < 0.0
         assert source == "avoid"
+        # A milder match still yaws in the brain. The robot drops that yaw.
+        pn_left, pn_right, step = _avoid_step(colour, 0.35, 0.35, spin=1.0)
+        assert step.wheel_right > step.wheel_left
+        v_left, v_right, source = wheel_command(pn_left, pn_right, step, 1.0)
+        plain_l, plain_r = wheel_speeds(
+            pn_left, pn_right, 0.35, 0.35, bias=EXPLORE_BIAS, spin=0.0
+        )
+        assert plain_l == plain_r and plain_l < 0.0
+        assert (v_left, v_right) == _robot(plain_l, plain_r, "avoid")
+        assert v_left == v_right
+        assert source == "avoid"
 
 
 def test_off_centre_avoidance_turns_away_from_the_stronger_eye():
-    """Inside the old spin band, only the ipsilateral difference remains.
+    """A stronger right eye reverses the left wheel more.
 
     A faster right wheel is a left turn, away from the right eye. Both
-    wheels stay in reverse.
+    wheels stay in reverse. The levels stay under the clip, so the cross
+    is not flattened to ``-VMAX`` on both sides.
     """
     assert config.AVOID_SPIN is False
     for colour in ("red", "blue"):
-        for avoid_left, avoid_right in ((0.70, 0.90), (0.90, 0.70)):
+        for avoid_left, avoid_right in ((0.30, 0.40), (0.40, 0.30)):
             # The brain would hold a spin here (|right - left| < 0.25).
             held = 1.0 if avoid_right >= avoid_left else -1.0
             pn_left, pn_right, step = _avoid_step(colour, avoid_left, avoid_right, spin=held)
@@ -487,11 +501,11 @@ def test_avoid_spin_env_restores_the_held_turn(monkeypatch):
         importlib.reload(config)
         try:
             assert config.AVOID_SPIN is True
+            # Full avoidance clips both wheels, so the held spin does not show.
             pn_left, pn_right, step = _avoid_step("red", 0.9, 0.9, spin=1.0)
             v_left, v_right, source = wheel_command(pn_left, pn_right, step, 1.0)
-            assert v_left != v_right
-            assert v_right > v_left
-            assert v_left < 0.0 and v_right < 0.0
+            assert v_left == v_right
+            assert v_left < 0.0
             assert source == "avoid"
             assert (v_left, v_right) == _robot(step.wheel_left, step.wheel_right, "avoid")
 
@@ -515,8 +529,9 @@ def test_avoid_spin_env_restores_the_held_turn(monkeypatch):
     assert v_left < 0.0
     assert source == "avoid"
     # A learned approach that outweighs that avoidance stays forward and straight.
+    # Avoidance of 0.2 leaves room: the cross is 2.5*0.2, the pull is 0.8.
     pn_left, pn_right, step = _avoid_step(
-        "blue", 0.35, 0.35, spin=1.0, approach_left=1.0, approach_right=1.0
+        "blue", 0.2, 0.2, spin=1.0, approach_left=1.0, approach_right=1.0
     )
     v_left, v_right, source = wheel_command(pn_left, pn_right, step, 1.0)
     assert v_left == v_right

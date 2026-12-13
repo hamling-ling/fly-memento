@@ -115,11 +115,10 @@ CHASSIS_REAR_TRACK_M = 0.0975
 CHASSIS_WHEELBASE_M = 0.08
 WHEEL_BIAS = 0.35
 WHEEL_APPROACH = 1.0
+# Crossed avoidance, the mirror of WHEEL_APPROACH. A punished eye reverses
+# the opposite wheel by this much. Equal avoidance on both eyes is straight
+# reverse at the same gain; there is no separate retreat term.
 WHEEL_AVOID = 2.5
-# Subtracted from both wheels, times the mean avoidance. The differential
-# alone has a positive common mode, so equal avoidance used to command
-# full forward. This term makes a strong match reverse.
-WHEEL_RETREAT = 1.25
 # Extra yaw, in the same dimensionless units, when avoidance is strong and
 # the two eyes agree. +1 speeds the right wheel and slows the left (fly-car
 # positive yaw, a left turn). Held until the eyes disagree by WHEEL_SYMM_RELEASE.

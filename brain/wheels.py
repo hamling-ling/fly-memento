@@ -1,20 +1,22 @@
-"""Learned valence: crossed approach plus ipsilateral avoidance.
+"""Learned valence on crossed wheels.
 
-Approach is Braitenberg vehicle 2b on the PAM signal, the same sign as
-fly-car's DNa02 path: approach in the right eye speeds the left wheel, so
-the robot turns toward that eye. Avoidance is ipsilateral and turns the
-robot away from the stronger punished eye. Brightness is not a drive. With
-both signals at 0 the only command is the cruise bias, so a naive eye does
-not steer and a robot with bias 0 holds still.
+Each eye drives the opposite wheel. Approach, the PAM signal, is positive:
+a reward in the right eye speeds the left wheel, so the robot turns toward
+that eye (Braitenberg 2b, the same sign as fly-car's DNa02 path). Avoidance
+is the same wire with a minus sign: a punishment in the right eye reverses
+the left wheel, so the robot turns away from that eye while backing up.
+Equal avoidance on both eyes is ``-WHEEL_AVOID`` on both wheels, a straight
+retreat at the same gain as a one-eyed turn. Brightness is not a drive.
+With both signals at 0 the only command is the cruise bias, so a naive eye
+does not steer and a robot with bias 0 holds still.
 
-The ipsilateral pair used to keep a positive common mode, so equal avoidance
-on both eyes commanded full forward and the robot drove into a centred
-colour. That common mode is removed. A retreat term then slows, and at
-strong avoidance reverses, both wheels. When the two eyes agree, an extra
-yaw is held so the robot spins off the colour instead of dithering. fly-car
-stops both wheels when red fills the frame (``RED_FILL``); here the learned
-match backs away and turns. Positive speed is forward. Negative pulses are
-reverse, the same sign fly-car sends to the sketch.
+When the two eyes agree, an extra yaw can be held so the arena spins off
+the colour instead of dithering. A strong match clips both wheels to
+``-VMAX`` and that yaw disappears inside the clip. The robot leaves the
+yaw off (``AVOID_SPIN`` is false) and the centred colour reverses straight.
+fly-car stops both wheels when red fills the frame (``RED_FILL``); here
+the learned match backs away. Positive speed is forward. Negative pulses
+are reverse, the same sign fly-car sends to the sketch.
 
 Speeds are metres per second, clipped to ``VMAX``.
 """
@@ -28,7 +30,6 @@ from brain.constants import (
     WHEEL_APPROACH,
     WHEEL_AVOID,
     WHEEL_BIAS,
-    WHEEL_RETREAT,
     WHEEL_SPIN,
     WHEEL_SYMM_MIN,
     WHEEL_SYMM_RELEASE,
@@ -82,17 +83,12 @@ def _commands(
     # A punished eye does not also pull. Right-eye approach speeds the left wheel.
     approach_left = WHEEL_APPROACH * right_app * (1.0 - right_avoid)
     approach_right = WHEEL_APPROACH * left_app * (1.0 - left_avoid)
-    # Ipsilateral speed-up and a half-size contralateral brake. The shared
-    # part of that pair is forward; take it out so a centred colour does not
-    # charge.
-    raw_left = WHEEL_AVOID * left_avoid - 0.5 * WHEEL_AVOID * right_avoid
-    raw_right = WHEEL_AVOID * right_avoid - 0.5 * WHEEL_AVOID * left_avoid
-    common = 0.5 * (raw_left + raw_right)
-    retreat = WHEEL_RETREAT * 0.5 * (left_avoid + right_avoid)
+    # The same cross, negative. Right-eye punishment reverses the left wheel.
     yaw = WHEEL_SPIN * float(spin)
-    left = cruise + approach_left + (raw_left - common) - retreat - yaw
-    right = cruise + approach_right + (raw_right - common) - retreat + yaw
-    return left, right, abs(approach_left) + abs(approach_right), abs(raw_left - common) + abs(raw_right - common) + 2.0 * retreat + 2.0 * abs(yaw), abs(cruise) * 2.0
+    left = cruise + approach_left - WHEEL_AVOID * right_avoid - yaw
+    right = cruise + approach_right - WHEEL_AVOID * left_avoid + yaw
+    avoid = WHEEL_AVOID * (left_avoid + right_avoid) + 2.0 * abs(yaw)
+    return left, right, abs(approach_left) + abs(approach_right), avoid, abs(cruise) * 2.0
 
 
 def wheel_speeds(
@@ -143,8 +139,8 @@ def drive_name(
     """Which term is carrying the command: explore, approach, or avoid.
 
     The caller prints ``none`` when the settled command is zero. Ties go to
-    avoidance, then approach. Retreat and the held spin count as avoidance,
-    so a centred punished colour is not labelled as approach.
+    avoidance, then approach. The crossed reverse and the held spin count
+    as avoidance, so a centred punished colour is not labelled as approach.
     """
     _left, _right, approach, avoid, explore = _commands(
         pn_left,
