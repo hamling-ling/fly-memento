@@ -255,7 +255,7 @@ def test_speed_knobs_default_to_the_robot_retune(monkeypatch):
     monkeypatch.setenv("FLY_MEMENTO_OMEGA_SAFE", "6.75")
     assert _env_float("FLY_MEMENTO_OMEGA_SAFE", 1.0) == 6.75
     # Import reads the env once. This process has the defaults.
-    assert SPEED_SCALE == 3.0
+    assert SPEED_SCALE == 5.0
     assert STEER_GAIN == 0.5
     assert OMEGA_SAFE == 6.75
     assert REAR_TRACK_M == 0.0975
@@ -288,7 +288,7 @@ def test_speed_scale_keeps_idle_and_scales_approach_and_avoid():
     out_l, out_r = _robot(eq_l, eq_r, "approach")
     assert abs(out_l - eq_l * SPEED_SCALE) < 1e-12
     assert abs(out_r - eq_r * SPEED_SCALE) < 1e-12
-    assert abs(out_l - 0.18) < 1e-12
+    assert abs(out_l - 0.30) < 1e-12
 
     blue_l, blue_r = pn_from_fractions({"red_l": 0.0, "red_r": 0.0, "blue_l": 0.5, "blue_r": 0.5})
     blue_eq_l, blue_eq_r = wheel_speeds(
@@ -301,7 +301,8 @@ def test_speed_scale_keeps_idle_and_scales_approach_and_avoid():
     assert abs(scaled_l - blue_eq_l * SPEED_SCALE) < 1e-12
     assert abs(scaled_r - blue_eq_r * SPEED_SCALE) < 1e-12
 
-    # Avoidance is not steer-shaped. At scale 3 the brain clip stays under the yaw cap.
+    # Avoidance is not steer-shaped. At scale 5 the brain clip (±VMAX)
+    # peaks near 6.2 rad/s, still under the yaw cap.
     view_l, view_r = pn_from_fractions({"red_l": 0.2, "red_r": 0.2, "blue_l": 0.0, "blue_r": 0.0})
     av_l, av_r = wheel_speeds(view_l, view_r, 0.8, 0.1, bias=0.0)
     assert drive_name(view_l, view_r, 0.8, 0.1, 0.0) == "avoid"
@@ -314,11 +315,11 @@ def test_speed_scale_keeps_idle_and_scales_approach_and_avoid():
     # The floor is applied to the commanded speed, after the scale.
     assert _robot(0.001, 0.001, "approach", floor=0.02) == (0.0, 0.0)
     kept_l, kept_r = _robot(0.02, 0.02, "avoid", floor=0.02)
-    assert abs(kept_l - 0.06) < 1e-12 and abs(kept_r - 0.06) < 1e-12
+    assert abs(kept_l - 0.10) < 1e-12 and abs(kept_r - 0.10) < 1e-12
     dropped_l, dropped_r = _robot(0.001, 0.06, "avoid", floor=0.02)
     assert dropped_l == 0.0
-    assert abs(dropped_r - 0.18) < 1e-12
-    assert wheel_pulses(dropped_l, dropped_r) == wheel_pulses(0.0, 0.18)
+    assert abs(dropped_r - 0.30) < 1e-12
+    assert wheel_pulses(dropped_l, dropped_r) == wheel_pulses(0.0, 0.30)
 
 
 def test_approach_shrinks_the_difference_and_avoid_does_not():
@@ -524,10 +525,9 @@ def test_avoid_spin_env_restores_the_held_turn(monkeypatch):
 
 
 def test_yaw_cap_keeps_the_mean_and_enforces_omega_safe():
-    # 0.30 m/s and 0, times 3, is a 0.90 m/s difference: about 9.2 rad/s
-    # on the 0.0975 m track. Avoidance is not steer-shrunk, so the cap
-    # is what brings it back to OMEGA_SAFE. Approach is halved first and
-    # stays under the cap.
+    # 0.30 m/s and 0, times SPEED_SCALE, is a 1.50 m/s difference: about
+    # 15.4 rad/s on the 0.0975 m track. Avoidance is not steer-shrunk,
+    # so the cap is what brings it back to OMEGA_SAFE.
     raw_l, raw_r = 0.0, 0.30
     mean = 0.5 * (raw_l + raw_r) * SPEED_SCALE
     avoid_l, avoid_r = _robot(raw_l, raw_r, "avoid")
@@ -540,17 +540,22 @@ def test_yaw_cap_keeps_the_mean_and_enforces_omega_safe():
     assert abs(0.5 * (other_l + other_r) - mean) < 1e-9
     assert abs((other_r - other_l) / REAR_TRACK_M + OMEGA_SAFE) < 1e-9
 
-    app_l, app_r = _robot(raw_l, raw_r, "approach")
-    assert abs(0.5 * (app_l + app_r) - mean) < 1e-9
+    # That same pair, halved for approach, is still over the cap at
+    # scale 5. A milder pair stays under it, so the steer shrink is
+    # what this assertion sees.
+    mild_l, mild_r = 0.0, 0.20
+    app_l, app_r = _robot(mild_l, mild_r, "approach")
+    app_mean = 0.5 * (mild_l + mild_r) * SPEED_SCALE
+    assert abs(0.5 * (app_l + app_r) - app_mean) < 1e-9
     app_omega = (app_r - app_l) / REAR_TRACK_M
-    expect = (raw_r - raw_l) * SPEED_SCALE * STEER_GAIN / REAR_TRACK_M
+    expect = (mild_r - mild_l) * SPEED_SCALE * STEER_GAIN / REAR_TRACK_M
     assert abs(app_omega - expect) < 1e-9
     assert abs(app_omega) < OMEGA_SAFE
 
     # A pair already inside the cap is scaled and otherwise left alone.
     inside_l, inside_r = _robot(0.01, 0.02, "avoid")
-    assert abs(inside_l - 0.03) < 1e-12
-    assert abs(inside_r - 0.06) < 1e-12
+    assert abs(inside_l - 0.05) < 1e-12
+    assert abs(inside_r - 0.10) < 1e-12
 
 
 def test_scaled_wheel_pulses_stay_inside_the_sts3032_limit():
@@ -572,11 +577,13 @@ def test_scaled_wheel_pulses_stay_inside_the_sts3032_limit():
         assert abs(pulses[0]) <= MAX_STEPS
         assert abs(pulses[1]) <= MAX_STEPS
         assert abs(commanded[1] - commanded[0]) / REAR_TRACK_M <= OMEGA_SAFE + 1e-9
-    # Brain max, scaled by 3, rounds to 3911 steps/s. The map's ceiling is 7000.
-    assert wheel_pulses(*_robot(0.06, 0.06, "avoid")) == (3911, 3911)
-    assert wheel_pulses(*_robot(-0.06, 0.06, "avoid")) == (3911, -3911)
+    # Brain max, scaled by 5, rounds to 6519 steps/s. The map's ceiling is 7000.
+    # 0.18 m/s is the looming retreat, not the learned top speed.
+    assert wheel_pulses(*_robot(0.06, 0.06, "avoid")) == (6519, 6519)
+    assert wheel_pulses(*_robot(-0.06, 0.06, "avoid")) == (6519, -6519)
+    assert wheel_pulses(0.30, 0.30) == (6519, 6519)
     assert wheel_pulses(0.18, 0.18) == (3911, 3911)
-    assert 3911 < MAX_STEPS
+    assert 6519 < MAX_STEPS
 
 
 def test_punish_page_sets_a_shock_and_the_switches():
@@ -852,11 +859,11 @@ def test_dry_loop_logs_the_scaled_command_in_metres_and_steps(capsys):
         clock=_Clock(),
     )
     text = capsys.readouterr().out
-    assert "wheel R:0.180 L:0.180" in text
+    assert "wheel R:0.300 L:0.300" in text
     assert "wheel R:0.060" not in text
-    assert "pulse R:3911 L:3911" in text
+    assert "pulse R:6519 L:6519" in text
     assert "drive approach" in text
-    assert (3911, 3911) in motors.commands
+    assert (6519, 6519) in motors.commands
     assert motors.commands[-1] == (0, 0)
 
 

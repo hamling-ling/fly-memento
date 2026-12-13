@@ -16,8 +16,8 @@ At 0.05 m/s that is about 1086 steps/s (16 RPM). At this repo's
 ``VMAX`` of 0.06 m/s it is ``round(4096 / pi)`` = 1304 steps/s.
 
 The robot multiplies the brain command by ``config.SPEED_SCALE`` before
-calling ``wheel_pulses`` (see ``command_speeds``). At the default 3.0,
-``VMAX`` arrives here as 0.18 m/s and rounds to 3911 steps/s. This
+calling ``wheel_pulses`` (see ``command_speeds``). At the default 5.0,
+``VMAX`` arrives here as 0.30 m/s and rounds to 6519 steps/s. This
 function itself stays linear: 0.06 m/s is still 1304 steps/s.
 """
 
