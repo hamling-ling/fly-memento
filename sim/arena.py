@@ -44,7 +44,7 @@ def eye_intensity(pos, heading, lights, rng):
         if lights:
             out.append(pn_code(np.maximum(weights, 0.0), hues))
         else:
-            out.append(np.zeros(10, np.float32))
+            out.append(np.zeros(9, np.float32))
     return out
 
 

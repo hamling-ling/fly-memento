@@ -234,7 +234,7 @@ class Eyes:
     def read(self):
         frame = self.frame if self.frame is not None else self._camera()
         if frame is None:
-            dark = np.zeros(10, np.float32)
+            dark = np.zeros(9, np.float32)
             return dark, dark, self.fractions
         try:
             left, right, self.fractions = pn_from_frame(frame, mirror=self.mirror, gain=self.gain)
@@ -242,7 +242,7 @@ class Eyes:
             if self._camera_note != "opencv":
                 print(f"camera: {exc}")
                 self._camera_note = "opencv"
-            dark = np.zeros(10, np.float32)
+            dark = np.zeros(9, np.float32)
             self.fractions = {key: 0.0 for key in _KEYS}
             return dark, dark, self.fractions
         return left, right, self.fractions

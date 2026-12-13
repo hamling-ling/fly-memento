@@ -22,7 +22,7 @@ from train_ui import TrainUI
 def _views():
     red = pn_code([0.5], [CS_PLUS_HUE])
     blue = pn_code([0.5], [CS_MINUS_HUE])
-    dark = np.zeros(10, np.float32)
+    dark = np.zeros(9, np.float32)
     return red, blue, dark
 
 
