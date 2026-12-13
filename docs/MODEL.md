@@ -96,7 +96,7 @@ w_{c,j} = 1 - \delta \min(1,\ S_{c,j}+A_{c,j}+L_{c,j})
 区画 $`c`$ の MBON 出力 $`m_c`$ は、活動 KC の重みの平均である。誰も立っていなければ 1（抑圧なし）である。
 
 ```math
-m_c = \begin{cases} 1 & \sum_j k_j = 0 \\ \sum_j w_{c,j} k_j \big/ \sum_j k_j & \text{それ以外} \end{cases}
+m_c = \begin{cases} 1 & (\sum_j k_j = 0) \\ \sum_j w_{c,j} k_j \big/ \sum_j k_j & (\sum_j k_j \gt 0) \end{cases}
 ```
 
 ```math
