@@ -224,7 +224,7 @@ $`\bar L_c`$ はその区画の KC 平均である。$`z`$ が大きいと ARM �
 ```
 
 ```math
-E_c = \begin{cases} k_E\, z\, A_c & t_{\mathrm{bio}} < t_{\mathrm{erase}} \\ 0 & \text{それ以外} \end{cases}
+E_c = \begin{cases} k_E\, z\, A_c & (t_{\mathrm{bio}} \lt t_{\mathrm{erase}}) \\ 0 & (t_{\mathrm{bio}} \ge t_{\mathrm{erase}}) \end{cases}
 ```
 
 ```math
@@ -232,7 +232,7 @@ E_c = \begin{cases} k_E\, z\, A_c & t_{\mathrm{bio}} < t_{\mathrm{erase}} \\ 0 &
 ```
 
 ```math
-W_c = \begin{cases} k_L\, S_c\, \dfrac{Z}{Z+\theta_z} & t_{\mathrm{bio}} < t_{\mathrm{win}} \\ 0 & \text{それ以外} \end{cases}
+W_c = \begin{cases} k_L\, S_c\, \dfrac{Z}{Z+\theta_z} & (t_{\mathrm{bio}} \lt t_{\mathrm{win}}) \\ 0 & (t_{\mathrm{bio}} \ge t_{\mathrm{win}}) \end{cases}
 ```
 
 LTM の書き込みは遅い $`z`$ ではなく、その小ステップの瞬間の $`Z`$ を使う。ARM の変換と消去は、更新後の $`z`$ を使う。比較に使う $`t_{\mathrm{bio}}`$ は、その小ステップの時刻加算の前の値である。
@@ -240,7 +240,7 @@ LTM の書き込みは遅い $`z`$ ではなく、その小ステップの瞬間
 積分は陽的 Euler で、訓練中だけ S の扱いが変わる。試行が開いているあいだ、S から引くのは $`C`$ だけで、$`k_S`$ と $`k_F`$ の減衰は止める。ARM と LTM は訓練中も通常どおり進む。
 
 ```math
-S \leftarrow \begin{cases} S - \Delta t_{\mathrm{bio}}\, C & \text{訓練中} \\ S + \Delta t_{\mathrm{bio}}\, \dot S & \text{それ以外} \end{cases}
+S \leftarrow S - \Delta t_{\mathrm{bio}}\, C \quad (\mathrm{training}), \qquad S \leftarrow S + \Delta t_{\mathrm{bio}}\, \dot S \quad (\mathrm{otherwise})
 ```
 
 ```math
@@ -311,15 +311,15 @@ R_{\mathrm{tag}} \leftarrow R_{\mathrm{tag}} + e\,(1-R_{\mathrm{tag}})
 
 ```math
 \dot R_L = \begin{cases}
-k_{RL}\, R_{\mathrm{tag}}\,(1-R_L) - k_{RLd} R_L & t_{\mathrm{bio}} < t_{\mathrm{win},R} \\
--k_{RLd} R_L & \text{それ以外}
+k_{RL}\, R_{\mathrm{tag}}\,(1-R_L) - k_{RLd} R_L & (t_{\mathrm{bio}} \lt t_{\mathrm{win},R}) \\
+-k_{RLd} R_L & (t_{\mathrm{bio}} \ge t_{\mathrm{win},R})
 \end{cases}
 ```
 
 ```math
 \dot R_{\mathrm{tag}} = \begin{cases}
-0 & t_{\mathrm{bio}} < t_{\mathrm{win},R} \\
--k_{\mathrm{tag}} R_{\mathrm{tag}} & \text{それ以外}
+0 & (t_{\mathrm{bio}} \lt t_{\mathrm{win},R}) \\
+-k_{\mathrm{tag}} R_{\mathrm{tag}} & (t_{\mathrm{bio}} \ge t_{\mathrm{win},R})
 \end{cases}
 ```
 
@@ -362,8 +362,8 @@ $`g_R\delta_R=1`$ なので、活動 KC の $`R_S+R_L`$ が 1 以上なら $`a=s
 ```math
 b = c\,\Delta t, \quad
 n = \begin{cases}
-1 & \Delta t\le 0 \ \text{または}\ b \le 0.02\,(1+10^{-9}) \\
-\lceil b/0.02 - 10^{-12}\rceil & \text{それ以外}
+1 & (\Delta t\le 0 \ \mathrm{or}\ b \le 0.02\,(1+10^{-9})) \\
+\lceil b/0.02 - 10^{-12}\rceil & (\mathrm{otherwise})
 \end{cases}
 ```
 
