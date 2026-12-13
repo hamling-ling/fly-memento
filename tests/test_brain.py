@@ -6,7 +6,7 @@ import pytest
 from brain.brain import make_brain
 from brain.budget import flop_budget, flops_per_step, mcu_state_bytes
 from brain.coding import pn_code
-from brain.constants import CS_PLUS_HUE, N_KC
+from brain.constants import CS_PLUS_HUE, N_KC, VMAX, WHEEL_AVOID
 from brain.dan import DAN2
 from brain.sets import OSC_SETS
 from brain.wheels import update_avoid_spin, wheel_speeds
@@ -149,10 +149,13 @@ def _both_bright():
 
 def test_symmetric_avoidance_backs_away_and_turns():
     view = _both_bright()
+    # Saturated avoidance clips both wheels. The held spin is inside the clip.
     left, right = wheel_speeds(view, view, 0.8, 0.8, bias=0.0, spin=1.0)
-    assert 0.5 * (left + right) <= 0.0
-    assert left != right
-    # The held spin is a left turn: the right wheel is the faster one.
+    assert left == pytest.approx(-VMAX)
+    assert right == pytest.approx(-VMAX)
+    # A milder match still reverses, and the held spin is a left turn.
+    left, right = wheel_speeds(view, view, 0.35, 0.35, bias=0.0, spin=1.0)
+    assert left < 0.0 and right < 0.0
     assert right > left
     stored, applied = update_avoid_spin(0.0, 0.8, 0.8)
     assert (stored, applied) == (1.0, 1.0)
@@ -171,6 +174,39 @@ def test_one_sided_avoidance_turns_away():
     left, right = wheel_speeds(view, view, 0.1, 0.8, bias=0.0)
     assert right > left
     assert 0.5 * (left + right) < 0.06
+
+
+def test_crossed_avoidance_retreats_as_hard_as_it_turns():
+    """Centred retreat and a one-eyed turn share ``WHEEL_AVOID``. No retreat gain."""
+    dark = _dark()
+    left, right = wheel_speeds(dark, dark, 0.0, 0.0, bias=0.0)
+    assert left == 0.0 and right == 0.0
+
+    level = 0.2
+    straight = -WHEEL_AVOID * level * VMAX
+    assert straight > -VMAX
+    left, right = wheel_speeds(dark, dark, level, level, bias=0.0, spin=0.0)
+    assert left == pytest.approx(straight)
+    assert right == pytest.approx(straight)
+
+    # Right eye only reverses the left wheel by that same amount.
+    left, right = wheel_speeds(dark, dark, 0.0, level, bias=0.0, spin=0.0)
+    assert left == pytest.approx(straight)
+    assert right == pytest.approx(0.0)
+    # Left eye only is the mirror, a right turn while backing.
+    left, right = wheel_speeds(dark, dark, level, 0.0, bias=0.0, spin=0.0)
+    assert right == pytest.approx(straight)
+    assert left == pytest.approx(0.0)
+
+    # The stronger right eye reverses the left wheel more: a left turn.
+    left, right = wheel_speeds(dark, dark, 0.2, 0.3, bias=0.0, spin=0.0)
+    assert left == pytest.approx(-WHEEL_AVOID * 0.3 * VMAX)
+    assert right == pytest.approx(-WHEEL_AVOID * 0.2 * VMAX)
+    assert left < right < 0.0
+
+    left, right = wheel_speeds(dark, dark, 1.0, 1.0, bias=0.0, spin=0.0)
+    assert left == pytest.approx(-VMAX)
+    assert right == pytest.approx(-VMAX)
 
 
 def test_naive_colour_is_neutral_and_a_reward_approaches():

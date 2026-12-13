@@ -39,6 +39,9 @@ def test_trace_line_names_the_shock_the_mbon_and_the_pulses():
     assert "phi 0.50" in text
     assert "shock 2" in text
     assert "punish yes" in text
+    assert "reward 0" in text
+    assert "rewarded no" in text
+    assert "loom -" in text
     assert "wheel R:0.060 L:-0.020" in text
     assert "pulse R:1304 L:-1304" in text
     assert text.endswith("cycle avoid  drive avoid")
@@ -48,7 +51,17 @@ def test_trace_line_marks_a_step_without_a_shock():
     text = _line(punished=False)
     assert "punish no" in text
     assert "punish yes" not in text
+    assert "rewarded no" in text
     assert text.endswith("pulse R:1304 L:-1304  cycle avoid  drive avoid")
+
+
+def test_trace_line_names_a_reward_and_a_loom():
+    text = _line(punished=False, rewards=1, rewarded=True, loom="blue", drive="loom")
+    assert "reward 1" in text
+    assert "rewarded yes" in text
+    assert "loom blue" in text
+    assert "punish no" in text
+    assert text.endswith("cycle avoid  drive loom")
 
 
 def test_trace_mark_ignores_a_trace_wiggle_under_a_thousandth():
@@ -57,6 +70,10 @@ def test_trace_mark_ignores_a_trace_wiggle_under_a_thousandth():
     jumped = trace_mark((0.12, 0.34), (0, 0), True, "cycle", "avoid", 0.2, 0.02)
     assert base == wiggle
     assert base != jumped
+    paid = trace_mark((0.12, 0.34), (1304, -1304), False, "rest", "approach", 0.1001, 0.0201, True)
+    loomed = trace_mark((0.12, 0.34), (1304, -1304), False, "rest", "approach", 0.1001, 0.0201, False, "red")
+    assert base != paid
+    assert base != loomed
 
 
 def test_before_the_deadline_does_not_fire():

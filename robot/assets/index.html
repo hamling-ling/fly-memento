@@ -14,13 +14,16 @@
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 16px; margin: 0 0 8px; }
   p { margin: 0 0 8px; color: #555; font-size: 14px; line-height: 1.45; }
-  button.punish {
-    display: block; width: calc(100% - 28px); margin: 16px auto 8px;
-    height: 28vh; min-height: 140px; border: 0; border-radius: 28px;
-    background: #c0392b; color: white; font-size: 12vh; font-weight: 800;
-    letter-spacing: 0.08em; touch-action: manipulation;
+  .actions { display: flex; gap: 10px; padding: 12px 14px 0; }
+  button.punish, button.reward {
+    flex: 1; height: 22vh; min-height: 112px; border: 0; border-radius: 24px;
+    color: white; font-size: 40px; font-weight: 800;
+    letter-spacing: 0.12em; touch-action: manipulation;
   }
+  button.punish { background: #c0392b; }
   button.punish:active { background: #7b1e14; }
+  button.reward { background: #1e7a46; }
+  button.reward:active { background: #145c32; }
   button.cycle, button.small, select, input[type="number"], input[type="text"] { font-size: 16px; }
   .row { display: flex; gap: 10px; padding: 0 14px 8px; align-items: center; flex-wrap: wrap; }
   button.cycle, button.small {
@@ -34,7 +37,7 @@
   }
   input[type="number"] { width: 4.5em; }
   input[type="text"] { flex: 1; min-width: 8em; }
-  .flags { display: flex; gap: 18px; padding: 4px 18px 8px; font-size: 16px; }
+  .flags { display: flex; gap: 18px; padding: 4px 18px 8px; font-size: 16px; flex-wrap: wrap; }
   .flags label, .row label { display: flex; gap: 8px; align-items: center; }
   #banner {
     display: none; margin: 8px 14px; padding: 16px 12px; border-radius: 18px;
@@ -62,20 +65,24 @@
   }
   ul.mem .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #notice { color: #c0392b; min-height: 1.2em; padding: 0 18px 8px; font-size: 14px; }
+  #loom-note { padding: 0 18px 8px; }
   section.panel { padding-bottom: 4px; }
 </style>
 </head>
 <body>
 <header>
   <h1>バツ</h1>
-  <p id="intro">赤を見ているあいだに押す。見ていた細胞だけが罰を覚える。青は罰なし。</p>
-  <p id="guide">バツは周の外でも効く。休息の表示は罰を止めていない。</p>
+  <p id="intro">赤を見ているあいだに罰を押す。見ていた細胞だけが覚える。報酬は今見ている色に付く。</p>
+  <p id="guide">バツは周の外でも効く。休息の表示は罰を止めていない。報酬は R_S をすぐ増やし、R_L はそのあとの窓で増える。</p>
 </header>
 <div id="banner">
   <div class="say" id="say"></div>
   <div class="count" id="count"></div>
 </div>
-<button class="punish" id="punish" type="button">バツ</button>
+<div class="actions">
+  <button class="punish" id="punish" type="button">罰</button>
+  <button class="reward" id="reward" type="button">報酬</button>
+</div>
 <div class="row">
   <button class="cycle" id="cycle" type="button">周を始める</button>
 </div>
@@ -105,15 +112,22 @@
 <div class="flags">
   <label><input id="eps" type="checkbox" checked> ε（ギャップ結合）</label>
   <label><input id="osc" type="checkbox" checked> 振動子</label>
+  <label><input id="looming" type="checkbox" checked> 迫り（後退して罰）</label>
 </div>
+<p id="loom-note">迫りは、赤か青が急に広がるとまっすぐ後ろへ下がり、その色を罰にする。紙を出す自動の訓練では切る。</p>
 <dl>
   <dt>モード</dt><dd id="mode">…</dd>
   <dt>周</dt><dd id="cyc">…</dd>
-  <dt>記憶</dt><dd id="mem">…</dd>
+  <dt>罰の記憶</dt><dd id="mem">…</dd>
+  <dt>報酬の記憶</dt><dd id="pam">R_S …   R_L …</dd>
+  <dt>回避</dt><dd id="avoid">…</dd>
+  <dt>接近</dt><dd id="approach">…</dd>
   <dt>疲労</dt><dd id="phi">…</dd>
   <dt>振動</dt><dd id="dan">…</dd>
   <dt>案内</dt><dd id="note">…</dd>
   <dt>罰</dt><dd id="shocks">…</dd>
+  <dt>報酬</dt><dd id="rewards">…</dd>
+  <dt>迫り</dt><dd id="loom">…</dd>
   <dt>見ている</dt><dd id="see">…</dd>
   <dt>時間</dt><dd id="time">…</dd>
 </dl>
@@ -135,9 +149,11 @@
 <script>
 const modeName = { approach: "接近", avoid: "回避", wait: "待機" };
 const punish = document.getElementById("punish");
+const reward = document.getElementById("reward");
 const cycle = document.getElementById("cycle");
 const eps = document.getElementById("eps");
 const osc = document.getElementById("osc");
+const looming = document.getElementById("looming");
 const kind = document.getElementById("kind");
 const rounds = document.getElementById("rounds");
 const cue = document.getElementById("cue");
@@ -147,7 +163,11 @@ let lastCue = -1;
 let audioCtx = null;
 
 punish.addEventListener("click", () => fetch("/punish", { method: "POST" }));
+reward.addEventListener("click", () => fetch("/reward", { method: "POST" }).then(refresh));
 cycle.addEventListener("click", () => fetch("/cycle", { method: "POST" }).then(refresh));
+looming.addEventListener("change", () => {
+  post("/looming", { enabled: looming.checked }).then(showError);
+});
 function sendFlags() {
   fetch("/flags", {
     method: "POST",
@@ -288,14 +308,14 @@ function refresh() {
     const hot = punishBlue ? "青" : "赤";
     const cold = punishBlue ? "赤" : "青";
     document.getElementById("intro").textContent =
-      hot + "を見ているあいだに押す。見ていた細胞だけが罰を覚える。" + cold + "は罰なし。不応期は " +
+      hot + "を見ているあいだに罰を押す。見ていた細胞だけが罰を覚える。" + cold + "は罰なし。不応期は " +
       Number(t.refractory_s || 0).toFixed(2) + " 秒。見せてから " +
       Number(t.in_view_s || 0).toFixed(2) + " 秒たって、" +
-      Number(t.punish_every_s || 0).toFixed(2) + " 秒おき。";
+      Number(t.punish_every_s || 0).toFixed(2) + " 秒おき。報酬は今見ている色に付く。";
     document.getElementById("guide").textContent =
       "バツは周の外でも効く。休息の表示は罰を止めていない。" + hot + "なら S と ARM が増え、LTM は増えない。" +
       "LTM は、周を終えて " + Math.round(t.rest_spaced_s || 0) + " 秒休み、もう一周終えたあとの " +
-      Math.round(t.win_s || 0) + " 秒で増える。";
+      Math.round(t.win_s || 0) + " 秒で増える。報酬は R_S をすぐ増やし、R_L はそのあとの窓で増える。";
     const roundsN = Math.max(1, Number(rounds.value) || 1);
     const rest = kind.value === "massed" ? t.rest_massed_s : kind.value === "spaced" ? t.rest_spaced_s : 0;
     const train = roundsN * ((t.red_s || 0) + (t.blue_s || 0)) + Math.max(0, roundsN - 1) * (rest || 0);
@@ -316,12 +336,27 @@ function refresh() {
     cycle.textContent = s.cycle === "cycle" ? "周を終えて休む" : "周を始める";
     document.getElementById("mem").textContent =
       "S " + s.S.toFixed(3) + "   ARM " + s.ARM.toFixed(3) + "   LTM " + s.LTM.toFixed(3);
+    document.getElementById("pam").textContent =
+      "R_S " + Number(s.R_S).toFixed(3) + "   R_L " + Number(s.R_L).toFixed(3);
+    const avoid = s.avoid || [0, 0];
+    const approach = s.approach || [0, 0];
+    document.getElementById("avoid").textContent =
+      "L " + Number(avoid[0]).toFixed(3) + "   R " + Number(avoid[1]).toFixed(3);
+    document.getElementById("approach").textContent =
+      "L " + Number(approach[0]).toFixed(3) + "   R " + Number(approach[1]).toFixed(3);
     const fatigue = s.phi < 0.05 ? "平常。振動の位相ではない" : "集中の疲労。振動を弱める";
     document.getElementById("phi").textContent = "φ " + s.phi.toFixed(2) + "（" + fatigue + "）";
     document.getElementById("dan").textContent =
       "MP1 " + s.mp1.toFixed(2) + "   MV1 " + s.mv1.toFixed(2);
     document.getElementById("note").textContent = s.note || "";
     document.getElementById("shocks").textContent = String(s.shocks);
+    document.getElementById("rewards").textContent = String(s.rewards);
+    const loom = s.looming || { enabled: false, count: 0, active: false, color: "" };
+    const loomColor = loom.color === "red" ? "赤" : loom.color === "blue" ? "青" : "—";
+    document.getElementById("loom").textContent =
+      (loom.enabled ? "入" : "切") + "  " + loom.count + " 回  最後 " + loomColor +
+      (loom.active ? "  後退中" : "");
+    if (document.activeElement !== looming) looming.checked = !!loom.enabled;
     const f = s.seeing;
     document.getElementById("see").textContent =
       "赤 " + f.red_l.toFixed(2) + "/" + f.red_r.toFixed(2) +

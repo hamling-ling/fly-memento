@@ -255,7 +255,7 @@ def test_speed_knobs_default_to_the_robot_retune(monkeypatch):
     monkeypatch.setenv("FLY_MEMENTO_OMEGA_SAFE", "6.75")
     assert _env_float("FLY_MEMENTO_OMEGA_SAFE", 1.0) == 6.75
     # Import reads the env once. This process has the defaults.
-    assert SPEED_SCALE == 3.0
+    assert SPEED_SCALE == 5.0
     assert STEER_GAIN == 0.5
     assert OMEGA_SAFE == 6.75
     assert REAR_TRACK_M == 0.0975
@@ -288,7 +288,7 @@ def test_speed_scale_keeps_idle_and_scales_approach_and_avoid():
     out_l, out_r = _robot(eq_l, eq_r, "approach")
     assert abs(out_l - eq_l * SPEED_SCALE) < 1e-12
     assert abs(out_r - eq_r * SPEED_SCALE) < 1e-12
-    assert abs(out_l - 0.18) < 1e-12
+    assert abs(out_l - 0.30) < 1e-12
 
     blue_l, blue_r = pn_from_fractions({"red_l": 0.0, "red_r": 0.0, "blue_l": 0.5, "blue_r": 0.5})
     blue_eq_l, blue_eq_r = wheel_speeds(
@@ -301,7 +301,8 @@ def test_speed_scale_keeps_idle_and_scales_approach_and_avoid():
     assert abs(scaled_l - blue_eq_l * SPEED_SCALE) < 1e-12
     assert abs(scaled_r - blue_eq_r * SPEED_SCALE) < 1e-12
 
-    # Avoidance is not steer-shaped. At scale 3 the brain clip stays under the yaw cap.
+    # Avoidance is not steer-shaped. At scale 5 the brain clip (±VMAX)
+    # peaks near 6.2 rad/s, still under the yaw cap.
     view_l, view_r = pn_from_fractions({"red_l": 0.2, "red_r": 0.2, "blue_l": 0.0, "blue_r": 0.0})
     av_l, av_r = wheel_speeds(view_l, view_r, 0.8, 0.1, bias=0.0)
     assert drive_name(view_l, view_r, 0.8, 0.1, 0.0) == "avoid"
@@ -314,11 +315,11 @@ def test_speed_scale_keeps_idle_and_scales_approach_and_avoid():
     # The floor is applied to the commanded speed, after the scale.
     assert _robot(0.001, 0.001, "approach", floor=0.02) == (0.0, 0.0)
     kept_l, kept_r = _robot(0.02, 0.02, "avoid", floor=0.02)
-    assert abs(kept_l - 0.06) < 1e-12 and abs(kept_r - 0.06) < 1e-12
+    assert abs(kept_l - 0.10) < 1e-12 and abs(kept_r - 0.10) < 1e-12
     dropped_l, dropped_r = _robot(0.001, 0.06, "avoid", floor=0.02)
     assert dropped_l == 0.0
-    assert abs(dropped_r - 0.18) < 1e-12
-    assert wheel_pulses(dropped_l, dropped_r) == wheel_pulses(0.0, 0.18)
+    assert abs(dropped_r - 0.30) < 1e-12
+    assert wheel_pulses(dropped_l, dropped_r) == wheel_pulses(0.0, 0.30)
 
 
 def test_approach_shrinks_the_difference_and_avoid_does_not():
@@ -346,11 +347,12 @@ def test_approach_shrinks_the_difference_and_avoid_does_not():
 
     # Retreat plus the held spin, labelled avoid. The difference is not
     # shrunk. The robot's own command drops this yaw unless AVOID_SPIN.
+    # 0.35 keeps one wheel inside the clip, so the spin is still a difference.
     red_l, red_r = pn_from_fractions({"red_l": 1.0, "red_r": 1.0, "blue_l": 0.0, "blue_r": 0.0})
-    spin_l, spin_r = wheel_speeds(red_l, red_r, 0.9, 0.9, bias=0.0, spin=1.0)
+    spin_l, spin_r = wheel_speeds(red_l, red_r, 0.35, 0.35, bias=0.0, spin=1.0)
     assert spin_l < 0.0 and spin_r < 0.0
     assert abs(spin_r - spin_l) > 1e-3
-    assert drive_name(red_l, red_r, 0.9, 0.9, 0.0) == "avoid"
+    assert drive_name(red_l, red_r, 0.35, 0.35, 0.0) == "avoid"
     got_l, got_r = _robot(spin_l, spin_r, "avoid")
     assert abs(0.5 * (got_l + got_r) - 0.5 * (spin_l + spin_r) * SPEED_SCALE) < 1e-9
     assert abs((got_r - got_l) - (spin_r - spin_l) * SPEED_SCALE) < 1e-9
@@ -411,9 +413,10 @@ def test_centred_avoidance_reverses_straight():
     """A punished colour filling both eyes backs up with no held spin."""
     assert config.AVOID_SPIN is False
     for colour in ("red", "blue"):
+        # Saturated avoidance clips the brain's held spin as well.
         pn_left, pn_right, step = _avoid_step(colour, 0.9, 0.9, spin=1.0)
-        # The brain pair still yaws. The robot command must not.
-        assert step.wheel_left != step.wheel_right
+        assert step.wheel_left == step.wheel_right
+        assert step.wheel_left < 0.0
         v_left, v_right, source = wheel_command(pn_left, pn_right, step, 1.0)
         plain_l, plain_r = wheel_speeds(
             pn_left, pn_right, 0.9, 0.9, bias=EXPLORE_BIAS, spin=0.0
@@ -423,17 +426,29 @@ def test_centred_avoidance_reverses_straight():
         assert v_left == v_right
         assert v_left < 0.0
         assert source == "avoid"
+        # A milder match still yaws in the brain. The robot drops that yaw.
+        pn_left, pn_right, step = _avoid_step(colour, 0.35, 0.35, spin=1.0)
+        assert step.wheel_right > step.wheel_left
+        v_left, v_right, source = wheel_command(pn_left, pn_right, step, 1.0)
+        plain_l, plain_r = wheel_speeds(
+            pn_left, pn_right, 0.35, 0.35, bias=EXPLORE_BIAS, spin=0.0
+        )
+        assert plain_l == plain_r and plain_l < 0.0
+        assert (v_left, v_right) == _robot(plain_l, plain_r, "avoid")
+        assert v_left == v_right
+        assert source == "avoid"
 
 
 def test_off_centre_avoidance_turns_away_from_the_stronger_eye():
-    """Inside the old spin band, only the ipsilateral difference remains.
+    """A stronger right eye reverses the left wheel more.
 
     A faster right wheel is a left turn, away from the right eye. Both
-    wheels stay in reverse.
+    wheels stay in reverse. The levels stay under the clip, so the cross
+    is not flattened to ``-VMAX`` on both sides.
     """
     assert config.AVOID_SPIN is False
     for colour in ("red", "blue"):
-        for avoid_left, avoid_right in ((0.70, 0.90), (0.90, 0.70)):
+        for avoid_left, avoid_right in ((0.30, 0.40), (0.40, 0.30)):
             # The brain would hold a spin here (|right - left| < 0.25).
             held = 1.0 if avoid_right >= avoid_left else -1.0
             pn_left, pn_right, step = _avoid_step(colour, avoid_left, avoid_right, spin=held)
@@ -486,11 +501,11 @@ def test_avoid_spin_env_restores_the_held_turn(monkeypatch):
         importlib.reload(config)
         try:
             assert config.AVOID_SPIN is True
+            # Full avoidance clips both wheels, so the held spin does not show.
             pn_left, pn_right, step = _avoid_step("red", 0.9, 0.9, spin=1.0)
             v_left, v_right, source = wheel_command(pn_left, pn_right, step, 1.0)
-            assert v_left != v_right
-            assert v_right > v_left
-            assert v_left < 0.0 and v_right < 0.0
+            assert v_left == v_right
+            assert v_left < 0.0
             assert source == "avoid"
             assert (v_left, v_right) == _robot(step.wheel_left, step.wheel_right, "avoid")
 
@@ -514,8 +529,9 @@ def test_avoid_spin_env_restores_the_held_turn(monkeypatch):
     assert v_left < 0.0
     assert source == "avoid"
     # A learned approach that outweighs that avoidance stays forward and straight.
+    # Avoidance of 0.2 leaves room: the cross is 2.5*0.2, the pull is 0.8.
     pn_left, pn_right, step = _avoid_step(
-        "blue", 0.35, 0.35, spin=1.0, approach_left=1.0, approach_right=1.0
+        "blue", 0.2, 0.2, spin=1.0, approach_left=1.0, approach_right=1.0
     )
     v_left, v_right, source = wheel_command(pn_left, pn_right, step, 1.0)
     assert v_left == v_right
@@ -524,10 +540,9 @@ def test_avoid_spin_env_restores_the_held_turn(monkeypatch):
 
 
 def test_yaw_cap_keeps_the_mean_and_enforces_omega_safe():
-    # 0.30 m/s and 0, times 3, is a 0.90 m/s difference: about 9.2 rad/s
-    # on the 0.0975 m track. Avoidance is not steer-shrunk, so the cap
-    # is what brings it back to OMEGA_SAFE. Approach is halved first and
-    # stays under the cap.
+    # 0.30 m/s and 0, times SPEED_SCALE, is a 1.50 m/s difference: about
+    # 15.4 rad/s on the 0.0975 m track. Avoidance is not steer-shrunk,
+    # so the cap is what brings it back to OMEGA_SAFE.
     raw_l, raw_r = 0.0, 0.30
     mean = 0.5 * (raw_l + raw_r) * SPEED_SCALE
     avoid_l, avoid_r = _robot(raw_l, raw_r, "avoid")
@@ -540,17 +555,22 @@ def test_yaw_cap_keeps_the_mean_and_enforces_omega_safe():
     assert abs(0.5 * (other_l + other_r) - mean) < 1e-9
     assert abs((other_r - other_l) / REAR_TRACK_M + OMEGA_SAFE) < 1e-9
 
-    app_l, app_r = _robot(raw_l, raw_r, "approach")
-    assert abs(0.5 * (app_l + app_r) - mean) < 1e-9
+    # That same pair, halved for approach, is still over the cap at
+    # scale 5. A milder pair stays under it, so the steer shrink is
+    # what this assertion sees.
+    mild_l, mild_r = 0.0, 0.20
+    app_l, app_r = _robot(mild_l, mild_r, "approach")
+    app_mean = 0.5 * (mild_l + mild_r) * SPEED_SCALE
+    assert abs(0.5 * (app_l + app_r) - app_mean) < 1e-9
     app_omega = (app_r - app_l) / REAR_TRACK_M
-    expect = (raw_r - raw_l) * SPEED_SCALE * STEER_GAIN / REAR_TRACK_M
+    expect = (mild_r - mild_l) * SPEED_SCALE * STEER_GAIN / REAR_TRACK_M
     assert abs(app_omega - expect) < 1e-9
     assert abs(app_omega) < OMEGA_SAFE
 
     # A pair already inside the cap is scaled and otherwise left alone.
     inside_l, inside_r = _robot(0.01, 0.02, "avoid")
-    assert abs(inside_l - 0.03) < 1e-12
-    assert abs(inside_r - 0.06) < 1e-12
+    assert abs(inside_l - 0.05) < 1e-12
+    assert abs(inside_r - 0.10) < 1e-12
 
 
 def test_scaled_wheel_pulses_stay_inside_the_sts3032_limit():
@@ -572,11 +592,13 @@ def test_scaled_wheel_pulses_stay_inside_the_sts3032_limit():
         assert abs(pulses[0]) <= MAX_STEPS
         assert abs(pulses[1]) <= MAX_STEPS
         assert abs(commanded[1] - commanded[0]) / REAR_TRACK_M <= OMEGA_SAFE + 1e-9
-    # Brain max, scaled by 3, rounds to 3911 steps/s. The map's ceiling is 7000.
-    assert wheel_pulses(*_robot(0.06, 0.06, "avoid")) == (3911, 3911)
-    assert wheel_pulses(*_robot(-0.06, 0.06, "avoid")) == (3911, -3911)
+    # Brain max, scaled by 5, rounds to 6519 steps/s. The map's ceiling is 7000.
+    # 0.18 m/s is the looming retreat, not the learned top speed.
+    assert wheel_pulses(*_robot(0.06, 0.06, "avoid")) == (6519, 6519)
+    assert wheel_pulses(*_robot(-0.06, 0.06, "avoid")) == (6519, -6519)
+    assert wheel_pulses(0.30, 0.30) == (6519, 6519)
     assert wheel_pulses(0.18, 0.18) == (3911, 3911)
-    assert 3911 < MAX_STEPS
+    assert 6519 < MAX_STEPS
 
 
 def test_punish_page_sets_a_shock_and_the_switches():
@@ -652,6 +674,9 @@ def _drive(brain, eyes, events, duration):
         dry=True,
         clock=_Clock(),
         on_tick=on_tick,
+        # A paper swap is a step in the fill. Leave the reflex off so this
+        # stays a test of the button and the round.
+        looming=False,
     )
     return phase
 
@@ -759,6 +784,7 @@ def test_spaced_red_writes_ltm_and_a_short_rest_does_not():
         dry=True,
         clock=_Clock(),
         on_tick=lambda elapsed: on_tick(elapsed, eyes=eyes),
+        looming=False,
     )
     assert early["ltm"] == 0.0
     status = spaced.status()
@@ -848,11 +874,11 @@ def test_dry_loop_logs_the_scaled_command_in_metres_and_steps(capsys):
         clock=_Clock(),
     )
     text = capsys.readouterr().out
-    assert "wheel R:0.180 L:0.180" in text
+    assert "wheel R:0.300 L:0.300" in text
     assert "wheel R:0.060" not in text
-    assert "pulse R:3911 L:3911" in text
+    assert "pulse R:6519 L:6519" in text
     assert "drive approach" in text
-    assert (3911, 3911) in motors.commands
+    assert (6519, 6519) in motors.commands
     assert motors.commands[-1] == (0, 0)
 
 
@@ -983,6 +1009,235 @@ def test_start_api_defaults_to_red_and_rejects_unknown_colours():
         assert state["protocol"]["prompt"] == "青を見せて"
     finally:
         page.close()
+
+
+class ScriptEyes:
+    """Eye fills the test sets by hand. Nothing opens a camera."""
+
+    def __init__(self):
+        self.red = 0.0
+        self.blue = 0.0
+        self.fractions = {"red_l": 0.0, "red_r": 0.0, "blue_l": 0.0, "blue_r": 0.0}
+
+    def read(self):
+        self.fractions = {
+            "red_l": self.red,
+            "red_r": self.red,
+            "blue_l": self.blue,
+            "blue_r": self.blue,
+        }
+        left, right = pn_from_fractions(self.fractions)
+        return left, right, dict(self.fractions)
+
+    def close(self):
+        return None
+
+
+def _one_blue_jump(elapsed):
+    """A held blue panel, then one jump. The jump is the loom."""
+    if elapsed < 0.35:
+        return 0.0, 0.30
+    return 0.0, 0.95
+
+
+def _follow(eyes, levels):
+    def on_tick(elapsed):
+        eyes.red, eyes.blue = levels(elapsed)
+    return on_tick
+
+
+def _teach_levels(elapsed):
+    """Repeated blue looms, a steady blue, then a slow red that must not loom."""
+    if elapsed < 7.5:
+        cycle = elapsed % 1.2
+        return 0.0, (0.90 if cycle >= 0.7 else 0.25)
+    if elapsed < 8.5:
+        return 0.0, 0.80
+    if elapsed < 9.5:
+        return min(0.80, (elapsed - 8.5) * 0.80), 0.0
+    return 0.80, 0.0
+
+
+def test_reward_page_exposes_pam_and_the_looming_switch():
+    brain = make_brain(1, compression=1.0)
+    page = TrainUI(brain, host="127.0.0.1", port=0).start()
+    try:
+        base = f"http://127.0.0.1:{page.port}"
+        html = urllib.request.urlopen(base + "/", timeout=2).read().decode()
+        assert "報酬" in html
+        assert 'id="reward"' in html
+        assert "罰" in html
+        assert "R_S" in html and "R_L" in html
+        assert 'id="looming"' in html
+        assert "/reward" in html and "/looming" in html
+        urllib.request.urlopen(urllib.request.Request(base + "/reward", method="POST"), timeout=2)
+        assert brain.reward_pending
+        assert brain.shock_pending is False
+        brain.mb.eligibility[:] = 1.0
+        view = pn_code([0.5], [CS_PLUS_HUE])
+        brain.step(view, view, 0.02, bias=0.0)
+        brain.step(view, view, 0.02, bias=0.0)
+        state = json.loads(urllib.request.urlopen(base + "/state", timeout=2).read())
+        assert state["rewards"] == 1
+        assert state["shocks"] == 0
+        assert state["R_S"] > 0.2
+        assert state["R_L"] >= 0.0
+        assert state["approach"][0] > 0.1 and state["approach"][1] > 0.1
+        assert "avoid" in state and "S" in state and "ARM" in state and "LTM" in state
+        loom = state["looming"]
+        assert loom["enabled"] is True
+        assert loom["count"] == 0
+        assert loom["active"] is False
+        assert loom["color"] == ""
+        off = _post_json(base + "/looming", {"enabled": False})
+        assert off["ok"] is True
+        assert off["looming"]["enabled"] is False
+        state = json.loads(urllib.request.urlopen(base + "/state", timeout=2).read())
+        assert state["looming"]["enabled"] is False
+        toggled = _post_json(base + "/looming", {})
+        assert toggled["looming"]["enabled"] is True
+    finally:
+        page.close()
+
+
+def test_dry_loop_logs_a_reward(capsys):
+    brain = make_brain(0, compression=1.0)
+    brain.mb.eligibility[:] = 1.0
+    brain.request_reward()
+    eyes = Eyes()
+    eyes.frame = _solid(PAPER_RED)
+    motors = ListMotors()
+    run(brain=brain, eyes=eyes, motors=motors, port=0, duration=0.2, dry=True, looming=False)
+    text = capsys.readouterr().out
+    assert brain.n_rewards == 1
+    assert "rewarded yes" in text
+    assert "reward 1" in text
+    assert "loom -" in text
+
+
+def test_looming_retreat_shocks_when_enabled_and_stays_quiet_when_off():
+    retreat = wheel_pulses(-config.LOOMING_RETREAT_MPS, -config.LOOMING_RETREAT_MPS)
+    assert retreat[0] == retreat[1] < 0
+
+    brain = make_brain(0, compression=DEFAULT_COMPRESSION)
+    eyes = ScriptEyes()
+    motors = ListMotors()
+    page = TrainUI(brain, host="127.0.0.1", port=0)
+    try:
+        run(
+            brain=brain,
+            eyes=eyes,
+            motors=motors,
+            page=page,
+            duration=0.85,
+            dry=True,
+            clock=_Clock(),
+            on_tick=_follow(eyes, _one_blue_jump),
+            looming=True,
+        )
+    finally:
+        page.close()
+    moving = [command for command in motors.commands if command != (0, 0)]
+    assert moving
+    assert all(command == retreat for command in moving)
+    assert brain.n_shocks == 1
+    assert page.looming.count == 1
+    assert page.looming.color == "blue"
+    assert float(brain.mb.S.sum()) > 0.0
+
+    quiet = make_brain(0, compression=DEFAULT_COMPRESSION)
+    eyes = ScriptEyes()
+    motors = ListMotors()
+    page = TrainUI(quiet, host="127.0.0.1", port=0)
+    try:
+        run(
+            brain=quiet,
+            eyes=eyes,
+            motors=motors,
+            page=page,
+            duration=0.85,
+            dry=True,
+            clock=_Clock(),
+            on_tick=_follow(eyes, _one_blue_jump),
+            looming=False,
+        )
+    finally:
+        page.close()
+    assert quiet.n_shocks == 0
+    assert page.looming.count == 0
+    assert page.looming.color == ""
+    assert all(command == (0, 0) for command in motors.commands)
+
+
+def test_looming_blue_teaches_avoidance_and_reward_teaches_red_approach():
+    """Repeated looms punish blue. A later slow blue is still avoided.
+
+    A slow red is not a loom. The reward button then makes that red an
+    approach, and R_L consolidates in the single-trial window.
+    """
+    brain = make_brain(0, compression=DEFAULT_COMPRESSION)
+    eyes = ScriptEyes()
+    motors = ListMotors()
+    page = TrainUI(brain, host="127.0.0.1", port=0)
+    base = f"http://127.0.0.1:{page.port}"
+    seen = {}
+
+    def on_tick(elapsed):
+        eyes.red, eyes.blue = _teach_levels(elapsed)
+        if 8.15 <= elapsed < 8.22 and "blue_avoid" not in seen and motors.commands:
+            status = brain.status()
+            seen["blue_avoid"] = max(status["avoid"])
+            seen["blue_approach"] = max(status["approach"])
+            seen["blue_wheel"] = motors.commands[-1]
+            seen["reflex"] = page.looming.commanding()
+            seen["shocks"] = brain.n_shocks
+            seen["looms"] = page.looming.count
+        if elapsed >= 9.6 and "rewarded" not in seen:
+            urllib.request.urlopen(
+                urllib.request.Request(base + "/reward", method="POST"), timeout=2
+            )
+            seen["rewarded"] = True
+        if 10.4 <= elapsed < 10.48 and "red_wheel" not in seen and motors.commands:
+            status = brain.status()
+            seen["red_approach"] = max(status["approach"])
+            seen["red_avoid"] = max(status["avoid"])
+            seen["red_wheel"] = motors.commands[-1]
+            seen["red_reflex"] = page.looming.commanding()
+
+    try:
+        run(
+            brain=brain,
+            eyes=eyes,
+            motors=motors,
+            page=page,
+            duration=12.6,
+            dry=True,
+            clock=_Clock(),
+            on_tick=on_tick,
+            looming=True,
+        )
+    finally:
+        page.close()
+
+    assert seen["looms"] >= 4
+    assert seen["shocks"] == seen["looms"]
+    assert seen["reflex"] is False
+    assert seen["blue_avoid"] > 0.15
+    assert seen["blue_approach"] < seen["blue_avoid"]
+    assert seen["blue_wheel"][0] < 0 and seen["blue_wheel"][1] < 0
+    assert brain.n_rewards == 1
+    assert seen["red_reflex"] is False
+    assert seen["red_approach"] > 0.1
+    assert seen["red_avoid"] < seen["red_approach"]
+    assert seen["red_wheel"][0] > 0 and seen["red_wheel"][1] > 0
+    # The red ramp was slow, so the last loom is still the blue one.
+    assert page.looming.color == "blue"
+    assert page.looming.count == seen["looms"]
+    status = brain.status()
+    assert status["rewards"] == 1
+    assert status["R_S"] > 0.01
+    assert status["R_L"] > 0.02
+    assert status["shocks"] == seen["shocks"]
 
 
 def _post_json(url, payload):

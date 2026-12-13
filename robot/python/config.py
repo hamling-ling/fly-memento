@@ -83,11 +83,12 @@ EXPLORE_BIAS = 0.0
 AVOID_SPIN = _env_bool("FLY_MEMENTO_AVOID_SPIN", False)
 
 # Robot-only multiplier on the brain's wheel speeds. The brain and the
-# arena stay at VMAX (0.06 m/s). 3.0 commands 0.18 m/s, which is
-# round(0.18 * 4096 / (pi * 0.060)) = 3911 steps/s: under the STS3032
-# cap of 7000, and a little slower than fly-car's 0.225 m/s.
-# FLY_MEMENTO_SPEED_SCALE overrides this without editing the file.
-SPEED_SCALE = _env_float("FLY_MEMENTO_SPEED_SCALE", 3.0)
+# arena stay at VMAX (0.06 m/s). 5.0 commands 0.30 m/s, which is
+# round(0.30 * 4096 / (pi * 0.060)) = 6519 steps/s: under the STS3032
+# cap of 7000, and a little faster than fly-car's 0.225 m/s. Confirmed
+# on the UNO Q. FLY_MEMENTO_SPEED_SCALE overrides this without editing
+# the file.
+SPEED_SCALE = _env_float("FLY_MEMENTO_SPEED_SCALE", 5.0)
 
 # Approach only. Shrink (v_right - v_left) by this factor and keep the
 # mean speed, so a faster robot does not hunt a target at the frame
@@ -100,8 +101,9 @@ STEER_GAIN = _env_float("FLY_MEMENTO_STEER_GAIN", 0.5)
 # |v_right - v_left| / REAR_TRACK_M at or under this many rad/s by
 # shrinking the difference around the mean. fly-car's OMEGA_SAFE, on
 # this chassis's 0.0975 m rear track rather than fly-car's 0.12 m.
-# At SPEED_SCALE 3 the brain's clipped pair peaks near 3.7 rad/s, so
-# the ceiling is spare. FLY_MEMENTO_OMEGA_SAFE overrides.
+# At SPEED_SCALE 5 the brain's clipped pair (opposite wheels at ±VMAX)
+# peaks near 6.2 rad/s, so the ceiling is still spare.
+# FLY_MEMENTO_OMEGA_SAFE overrides.
 OMEGA_SAFE = _env_float("FLY_MEMENTO_OMEGA_SAFE", 6.75)
 
 # Speeds quieter than this, after the scale and the yaw shaping, are
@@ -110,3 +112,19 @@ OMEGA_SAFE = _env_float("FLY_MEMENTO_OMEGA_SAFE", 6.75)
 # forward pulse 13 = 13 * 0.20/160 = 0.01625 m/s, and it also kept a
 # negative speck from being shifted into a reverse.
 WHEEL_STOP_MPS = 0.0
+
+# Innate looming. The camera fraction is sampled every COUNT_S (0.1 s).
+# A colour whose larger eye grows by more than LOOMING_RATE per second,
+# and is already past LOOMING_MIN, is one approach. 2.0 means +0.2 fill
+# in one frame: a panel pushed at the lens, not a flicker or a slow
+# presentation. The cooldown keeps that approach to one shock and one
+# flinch. The flinch is straight back at 0.18 m/s for half a second:
+# the previous scaled top speed (3911 steps/s), slower than the learned
+# 0.30 m/s, and still under the servo cap. FLY_MEMENTO_LOOMING_*
+# overrides these at startup.
+LOOMING_ENABLED = _env_bool("FLY_MEMENTO_LOOMING_ENABLED", True)
+LOOMING_RATE = _env_float("FLY_MEMENTO_LOOMING_RATE", 2.0)
+LOOMING_MIN = _env_float("FLY_MEMENTO_LOOMING_MIN", 0.20)
+LOOMING_COOLDOWN_S = _env_float("FLY_MEMENTO_LOOMING_COOLDOWN", 1.0)
+LOOMING_RETREAT_S = _env_float("FLY_MEMENTO_LOOMING_RETREAT_S", 0.5)
+LOOMING_RETREAT_MPS = _env_float("FLY_MEMENTO_LOOMING_RETREAT_MPS", 0.18)

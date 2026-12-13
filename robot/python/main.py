@@ -1,8 +1,10 @@
 """UNO Q Linux side. Camera to the shared brain, brain to the motor bridge.
 
-The phone page is served here too. A shock pressed there is applied on the
-next 20 ms step, and only onto Kenyon cells that were recently active, so
-the button has to be pressed while the colour is in view.
+The phone page is served here too. A shock or a reward pressed there is
+applied on the next 20 ms step, and only onto Kenyon cells that were
+recently active, so the button has to be pressed while the colour is in
+view. A colour that expands quickly is the same shock, plus a short
+straight retreat, unless the page has turned looming off.
 
 Run from a checkout, with ``brain/`` next to ``robot/``:
 
@@ -149,13 +151,26 @@ def _busy(step, pulses, fractions, punished, mode) -> bool:
     )
 
 
-def run(brain=None, eyes=None, motors=None, port=PORT, duration=None, dry=False, clock=None, on_tick=None, page=None):
+def run(
+    brain=None,
+    eyes=None,
+    motors=None,
+    port=PORT,
+    duration=None,
+    dry=False,
+    clock=None,
+    on_tick=None,
+    page=None,
+    looming=None,
+):
     """Step until ``duration`` seconds have passed, or until interrupted.
 
     ``clock`` and ``on_tick`` are for tests. ``on_tick(elapsed)`` runs at the
     start of each pass, before the camera read and the brain step. ``page``
     is an already built TrainUI on this same brain; the loop starts it if
     its thread is not running, and does not close a page the caller passed in.
+    ``looming`` forces the page reflex on or off. ``None`` keeps the value
+    the page was built with (the ``FLY_MEMENTO_LOOMING_ENABLED`` default).
     """
     clock = time if clock is None else clock
     brain = make_brain(0, compression=COMPRESSION) if brain is None else brain
@@ -170,6 +185,8 @@ def run(brain=None, eyes=None, motors=None, port=PORT, duration=None, dry=False,
         lock = page.lock
         if not page._thread.is_alive():
             page.start()
+    if looming is not None:
+        page.looming.set_enabled(bool(looming))
     next_count = 0.0
     next_tick = clock.monotonic()
     pn_left = _DARK
@@ -193,6 +210,11 @@ def run(brain=None, eyes=None, motors=None, port=PORT, duration=None, dry=False,
                 pn_left, pn_right, fractions = eyes.read()
                 with lock:
                     page.seeing = fractions
+                    # One sample of the fill. A loom asks for a shock now,
+                    # so this same pass can deliver it onto the cells that
+                    # were already eligible.
+                    if page.looming.update(now, fractions):
+                        brain.request_shock()
                 next_count = now + COUNT_S
             late = now - next_tick
             steps = min(int(MAX_CATCHUP_S / TICK_S), max(1, int(round(late / TICK_S)) if late > TICK_S else 1))
@@ -201,9 +223,13 @@ def run(brain=None, eyes=None, motors=None, port=PORT, duration=None, dry=False,
                 next_tick = now + TICK_S
             red_seen = max(float(fractions.get("red_l", 0.0)), float(fractions.get("red_r", 0.0))) >= FRACTION_FLOOR
             blue_seen = max(float(fractions.get("blue_l", 0.0)), float(fractions.get("blue_r", 0.0))) >= FRACTION_FLOOR
+            loom_speed = None
+            loom_name = "-"
             with lock:
+                page.looming.touch(now)
                 step = None
                 punished = False
+                rewarded = False
                 # Sample MBON before the step. sense() reads it before punish
                 # writes S, and that is the avoid the wheels are about to use.
                 mbon_left = (1.0, 1.0, 1.0)
@@ -218,12 +244,22 @@ def run(brain=None, eyes=None, motors=None, port=PORT, duration=None, dry=False,
                         pn_left, pn_right, TICK_S, in_train=brain.in_cycle, bias=EXPLORE_BIAS
                     )
                     punished = punished or bool(step.shocked)
+                    rewarded = rewarded or bool(step.rewarded)
                 status = None if step is None else brain.status()
+                # The flinch replaces the learned pair for a short pulse.
+                # Both wheels get the same backward speed.
+                if page.looming.commanding():
+                    loom_speed = page.looming.retreat_velocity()
+                    loom_name = page.looming.color or "-"
             if step is None or status is None:
                 continue
             v_left, v_right, source = wheel_command(
                 pn_left, pn_right, step, brain.avoid_spin
             )
+            if loom_speed is not None:
+                v_left = loom_speed
+                v_right = loom_speed
+                source = "loom"
             pulses = wheel_pulses(v_left, v_right)
             motors.send(*pulses)
             heartbeat = next_log.tick(now)
@@ -236,8 +272,10 @@ def run(brain=None, eyes=None, motors=None, port=PORT, duration=None, dry=False,
                 status["mode"],
                 status["ARM"],
                 status["LTM"],
+                rewarded,
+                loom_name,
             )
-            due = heartbeat or punished or mark != last_mark
+            due = heartbeat or punished or rewarded or mark != last_mark
             busy = _busy(step, pulses, fractions, punished, status["mode"])
             if due or (detail and busy):
                 last_mark = mark
@@ -258,6 +296,9 @@ def run(brain=None, eyes=None, motors=None, port=PORT, duration=None, dry=False,
                     status["cycle"],
                     status["mode"],
                     source,
+                    rewards=int(status["rewards"]),
+                    rewarded=rewarded,
+                    loom=loom_name,
                 )
                 if heartbeat:
                     line += f"  n {steps}"
