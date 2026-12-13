@@ -129,7 +129,7 @@ S \leftarrow S + \eta_p\, e\,(1-S)
 u_{\mathrm{ext}} \leftarrow \max(0,\ u_{\mathrm{ext}} - 5\cdot\mathrm{compression}\cdot h_{\mathrm{robot}})
 ```
 
-と直線的に落とす。指数減衰ではない。停車中も同じ傾きで落とす（3節）。
+のように、直線的に減衰させる。指数減衰ではない。停車中も同じ傾きで減る（3節）。
 
 ### 2.4 PPL1 の 2 細胞と ε
 
