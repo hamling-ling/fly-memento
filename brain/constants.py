@@ -64,6 +64,23 @@ HUE_SIGMA = 30.0
 CS_PLUS_HUE = 0.0
 CS_MINUS_HUE = 240.0
 
+# Per biological minute, except eta_s (per reward pulse) and the taus in minutes.
+# Appetitive PAM, parallel to PPL1 and not gated by it. R_S is the
+# PAM-γ5/β′2 short-term trace. R_tag is the PAM-α1 consolidation drive
+# opened by one pairing; R_L is the long-term trace it writes. No spacing
+# gate and no fatigue. gain = 1/delta so a fully depressed avoidance MBON
+# yields approach = salience (Burke 2012, Huetteroth 2015, Ichinose 2015).
+PAM = dict(
+    eta_s=0.50,
+    kS=1 / 20,
+    kL=1 / 5,
+    kLd=1 / (7 * 24 * 60),
+    kTag=1 / 30,
+    win=10.0,
+    delta=0.8,
+    gain=1.25,
+)
+
 # Per biological minute, except eta_p (per US pulse) and the taus in minutes.
 MEMORY = dict(
     kS=1 / 60,
@@ -84,7 +101,8 @@ MEMORY = dict(
     tau_phi=24 * 60.0,
 )
 
-# Innate cruise and learned avoidance. VMAX matches fly-car MOVE_MPS.
+# Cruise bias plus learned valence. VMAX matches fly-car MOVE_MPS.
+# Approach is PAM depression of the avoidance MBON, not brightness.
 VMAX = 0.06
 # Arena unicycle track, metres. This is fly-car's wheel spacing.
 # sim/arena.py divides by it. It is not the measured chassis below.

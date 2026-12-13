@@ -1,4 +1,4 @@
-"""Kenyon cells, three PPL1 compartments, and the S / ARM / LTM traces.
+"""Kenyon cells, PPL1 compartments, and the PAM appetitive traces.
 
 Labile trace S is written by a shock onto the eligible cells. Ongoing
 dopamine forgets it. Dopamine also slows the conversion of S into ARM and,
@@ -6,13 +6,18 @@ after a spaced cycle, erases ARM. LTM is written only inside a window that
 opens when the previous gap was at least ``gate`` biological minutes. ARM
 and LTM inhibit each other. Massed training sets a fatigue ``phi`` that
 biases the oscillator down; that state is imposed, not derived.
+
+R_S and R_L are the PAM pathway on the same Kenyon cells. A reward writes
+short-term R_S (PAM-γ5/β′2) and a consolidation tag. The tag writes
+single-trial R_L (PAM-α1) for ``PAM["win"]`` biological minutes. That
+window does not consult the PPL1 gap, and a reward does not set ``phi``.
 """
 
 from __future__ import annotations
 
 import numpy as np
 
-from brain.constants import K_ACTIVE, KC_FLOOR, MEMORY, N_CLAWS, N_COMPARTMENTS, N_KC, N_PN
+from brain.constants import K_ACTIVE, KC_FLOOR, MEMORY, N_CLAWS, N_COMPARTMENTS, N_KC, N_PN, PAM
 
 
 class MB:
@@ -24,6 +29,9 @@ class MB:
         self.S = np.zeros((N_COMPARTMENTS, n_kc), np.float32)
         self.A = np.zeros((N_COMPARTMENTS, n_kc), np.float32)
         self.L = np.zeros((N_COMPARTMENTS, n_kc), np.float32)
+        self.R_S = np.zeros(n_kc, np.float32)
+        self.R_L = np.zeros(n_kc, np.float32)
+        self.R_tag = np.zeros(n_kc, np.float32)
         self.eligibility = np.zeros(n_kc, np.float32)
         self.z_slow = 0.0
         self.gains = np.asarray(gains, np.float32)
@@ -34,6 +42,7 @@ class MB:
         self.phi = 0.0
         self.win_until = -1.0
         self.erase_until = -1.0
+        self.reward_win_until = -1.0
 
     def kenyon(self, pn):
         total = float(pn[8])
@@ -51,10 +60,32 @@ class MB:
         weight = 1.0 - MEMORY["delta"] * np.minimum(1.0, self.S + self.A + self.L)
         return (weight @ kenyon) / float(kenyon.sum())
 
-    def avoid(self, pn):
+    def avoidance_mbon(self, kenyon):
+        """Avoidance-promoting MBON. PAM depression of this cell is approach.
+
+        Naive output is 1, the same resting rate as ``mbon``. A reward lowers
+        it. The two populations therefore balance when nothing has been learned.
+        """
+        if float(kenyon.sum()) == 0.0:
+            return 1.0
+        weight = 1.0 - PAM["delta"] * np.minimum(1.0, self.R_S + self.R_L)
+        return float((weight @ kenyon) / float(kenyon.sum()))
+
+    def valence(self, pn):
+        """``(avoid, approach, kenyon)`` for one eye.
+
+        ``avoid`` is suppression of the approach-promoting MBON by PPL1
+        memory. ``approach`` is suppression of the avoidance-promoting MBON
+        by PAM memory. Both are 0 in the naive state.
+        """
         kenyon, salience = self.kenyon(pn)
-        drive = salience * float(self.gains @ (1.0 - self.mbon(kenyon)))
-        return drive, kenyon
+        avoid = salience * float(self.gains @ (1.0 - self.mbon(kenyon)))
+        approach = salience * float(PAM["gain"]) * (1.0 - self.avoidance_mbon(kenyon))
+        return float(avoid), float(approach), kenyon
+
+    def avoid(self, pn):
+        avoid, _approach, kenyon = self.valence(pn)
+        return avoid, kenyon
 
     def signals(self, dopamine):
         rectified = np.maximum(np.asarray(dopamine, dtype=np.float64) - 1.0, 0.0)
@@ -74,6 +105,21 @@ class MB:
         if not self.learn:
             return
         self.S += MEMORY["eta_p"] * self.eligibility[None, :] * (1.0 - self.S)
+
+    def reward_us(self):
+        """One reward. Eligible cells take PAM-γ5/β′2 R_S and a PAM-α1 tag.
+
+        This does not write S, open the aversive window, or set fatigue.
+        """
+        if not self.learn:
+            return
+        eligible = self.eligibility
+        self.R_S += PAM["eta_s"] * eligible * (1.0 - self.R_S)
+        self.R_tag += eligible * (1.0 - self.R_tag)
+
+    def open_reward_window(self, t_bio):
+        """Start single-trial PAM-α1 consolidation at this biological minute."""
+        self.reward_win_until = float(t_bio) + PAM["win"]
 
     def end_cycle(self, t_start, t_end):
         """Close one training cycle. Times are biological minutes.
@@ -128,3 +174,21 @@ class MB:
         self.A += dt_bio * d_a
         self.L += dt_bio * d_l
         self.phi *= float(np.exp(-dt_bio / MEMORY["tau_phi"]))
+        self._step_pam(dt_bio, t_bio)
+
+    def _step_pam(self, dt_bio, t_bio):
+        """R_S decays. Inside the single-trial window the tag writes R_L.
+
+        The window is opened by ``open_reward_window``, not by ``end_cycle``.
+        Training mode does not freeze these traces: they are not the PPL1
+        labile trace.
+        """
+        if t_bio < self.reward_win_until:
+            write = PAM["kL"] * self.R_tag * (1.0 - self.R_L)
+            d_tag = 0.0
+        else:
+            write = 0.0
+            d_tag = -PAM["kTag"] * self.R_tag
+        self.R_S += dt_bio * (-PAM["kS"] * self.R_S)
+        self.R_tag += dt_bio * d_tag
+        self.R_L += dt_bio * (write - PAM["kLd"] * self.R_L)

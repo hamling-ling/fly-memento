@@ -1,9 +1,11 @@
 """Versioned JSON for the learned brain.
 
 The file has to be enough to resume behaviour: Kenyon wiring, the S / ARM /
-LTM weights, eligibility, the oscillator, the round clock, fatigue, the
-biological time, the shock count, and compression. ``parse`` checks the
-shape before ``apply`` touches the live brain.
+LTM weights, the PAM traces (R_S, R_L, and the α1 tag), eligibility, the
+oscillator, the round clock, fatigue, the biological time, the shock and
+reward counts, and compression. ``parse`` checks the shape before ``apply``
+touches the live brain. A version-1 file written before the PAM fields
+existed still loads: those arrays default to 0 and the reward clock to "never".
 """
 
 from __future__ import annotations
@@ -35,6 +37,10 @@ def dump(brain) -> dict:
         "last_shock": float(brain.last_shock),
         "n_shocks": int(brain.n_shocks),
         "shock_elig": float(brain.shock_elig),
+        "reward_pending": bool(brain.reward_pending),
+        "last_reward": float(brain.last_reward),
+        "n_rewards": int(brain.n_rewards),
+        "reward_elig": float(brain.reward_elig),
         "in_cycle": bool(brain.in_cycle),
         "cycle_start": float(brain.cycle_start),
         "eps_on": bool(brain.eps_on),
@@ -50,11 +56,15 @@ def dump(brain) -> dict:
         "S": _floats(mb.S),
         "A": _floats(mb.A),
         "L": _floats(mb.L),
+        "R_S": _floats(mb.R_S),
+        "R_L": _floats(mb.R_L),
+        "R_tag": _floats(mb.R_tag),
         "eligibility": _floats(mb.eligibility),
         "z_slow": float(mb.z_slow),
         "phi": float(mb.phi),
         "win_until": float(mb.win_until),
         "erase_until": float(mb.erase_until),
+        "reward_win_until": float(mb.reward_win_until),
         "cycle_ends": [float(value) for value in mb.cycle_ends],
         "D": _floats(dan.D),
         "a": _floats(dan.a),
@@ -107,6 +117,12 @@ def parse(payload, brain) -> dict:
     n_shocks = payload.get("n_shocks")
     if not isinstance(n_shocks, int) or isinstance(n_shocks, bool) or n_shocks < 0:
         raise SnapshotError("罰の回数が不正です。")
+    if "n_rewards" not in payload:
+        n_rewards = 0
+    else:
+        n_rewards = payload.get("n_rewards")
+        if not isinstance(n_rewards, int) or isinstance(n_rewards, bool) or n_rewards < 0:
+            raise SnapshotError("報酬の回数が不正です。")
     norm = payload.get("norm")
     if not isinstance(norm, dict) or set(norm) != {"A101", "A103", "ADD", "COI"}:
         raise SnapshotError("記憶の正規化定数が違います。")
@@ -143,6 +159,10 @@ def parse(payload, brain) -> dict:
         "last_shock": _finite(payload, "last_shock"),
         "n_shocks": int(n_shocks),
         "shock_elig": _finite(payload, "shock_elig"),
+        "reward_pending": bool(payload.get("reward_pending", False)),
+        "last_reward": _finite_or(payload, "last_reward", -1.0e9),
+        "n_rewards": int(n_rewards),
+        "reward_elig": _finite_or(payload, "reward_elig", -1.0),
         "in_cycle": bool(payload.get("in_cycle", False)),
         "cycle_start": _finite(payload, "cycle_start"),
         "eps_on": bool(payload.get("eps_on", True)),
@@ -158,11 +178,15 @@ def parse(payload, brain) -> dict:
         "S": _array(payload, "S", (n_comp, n_kc), np.float32),
         "A": _array(payload, "A", (n_comp, n_kc), np.float32),
         "L": _array(payload, "L", (n_comp, n_kc), np.float32),
+        "R_S": _array_or(payload, "R_S", (n_kc,), np.float32),
+        "R_L": _array_or(payload, "R_L", (n_kc,), np.float32),
+        "R_tag": _array_or(payload, "R_tag", (n_kc,), np.float32),
         "eligibility": _array(payload, "eligibility", (n_kc,), np.float32),
         "z_slow": _finite(payload, "z_slow"),
         "phi": _finite(payload, "phi"),
         "win_until": _finite(payload, "win_until"),
         "erase_until": _finite(payload, "erase_until"),
+        "reward_win_until": _finite_or(payload, "reward_win_until", -1.0),
         "cycle_ends": ends,
         "D": _array(payload, "D", (2,), np.float32),
         "a": _array(payload, "a", (2,), np.float32),
@@ -188,6 +212,10 @@ def apply(brain, parsed: dict) -> None:
     brain.last_shock = float(parsed["last_shock"])
     brain.n_shocks = int(parsed["n_shocks"])
     brain.shock_elig = float(parsed["shock_elig"])
+    brain.reward_pending = bool(parsed["reward_pending"])
+    brain.last_reward = float(parsed["last_reward"])
+    brain.n_rewards = int(parsed["n_rewards"])
+    brain.reward_elig = float(parsed["reward_elig"])
     brain.in_cycle = bool(parsed["in_cycle"])
     brain.cycle_start = float(parsed["cycle_start"])
     brain.eps_on = bool(parsed["eps_on"])
@@ -203,11 +231,15 @@ def apply(brain, parsed: dict) -> None:
     mb.S = np.array(parsed["S"], np.float32, copy=True)
     mb.A = np.array(parsed["A"], np.float32, copy=True)
     mb.L = np.array(parsed["L"], np.float32, copy=True)
+    mb.R_S = np.array(parsed["R_S"], np.float32, copy=True)
+    mb.R_L = np.array(parsed["R_L"], np.float32, copy=True)
+    mb.R_tag = np.array(parsed["R_tag"], np.float32, copy=True)
     mb.eligibility = np.array(parsed["eligibility"], np.float32, copy=True)
     mb.z_slow = float(parsed["z_slow"])
     mb.phi = float(parsed["phi"])
     mb.win_until = float(parsed["win_until"])
     mb.erase_until = float(parsed["erase_until"])
+    mb.reward_win_until = float(parsed["reward_win_until"])
     mb.cycle_ends = [float(value) for value in parsed["cycle_ends"]]
     dan.D = np.array(parsed["D"], np.float32, copy=True)
     dan.a = np.array(parsed["a"], np.float32, copy=True)
@@ -227,6 +259,12 @@ def _floats(array) -> list:
     return np.asarray(array, dtype=np.float64).tolist()
 
 
+def _finite_or(payload, key, default) -> float:
+    if key not in payload:
+        return float(default)
+    return _finite(payload, key)
+
+
 def _finite(payload, key) -> float:
     if key not in payload:
         raise SnapshotError(f"記憶に {key} がありません。")
@@ -244,6 +282,12 @@ def _positive(payload, key) -> float:
     if number <= 0.0:
         raise SnapshotError(f"{key} の値が不正です。")
     return number
+
+
+def _array_or(payload, key, shape, dtype, fill=0.0):
+    if key not in payload:
+        return np.full(shape, fill, dtype)
+    return _array(payload, key, shape, dtype)
 
 
 def _array(payload, key, shape, dtype):

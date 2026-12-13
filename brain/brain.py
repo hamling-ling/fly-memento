@@ -33,6 +33,9 @@ class Step:
     shocked: bool
     forgetting: np.ndarray
     coincidence: float
+    approach_left: float = 0.0
+    approach_right: float = 0.0
+    rewarded: bool = False
 
 
 class Brain:
@@ -67,6 +70,10 @@ class Brain:
         self.last_shock = -1.0e9
         self.n_shocks = 0
         self.shock_elig = -1.0
+        self.reward_pending = False
+        self.last_reward = -1.0e9
+        self.n_rewards = 0
+        self.reward_elig = -1.0
         self.in_cycle = False
         self.cycle_start = 0.0
         self.eps_on = float(eps) > 0.0
@@ -104,6 +111,29 @@ class Brain:
         self.shock_pending = False
         return True
 
+    def request_reward(self) -> None:
+        """Ask for an appetitive US on the next step. The refractory is applied there."""
+        self.reward_pending = True
+
+    def reward(self) -> bool:
+        """Deliver a reward now. False when this pathway's refractory has not elapsed.
+
+        The pulse binds PAM memory onto the eligibility trace and opens the
+        single-trial α1 window. It does not drive the PPL1 oscillator, open
+        the aversive LTM window, or set fatigue. The refractory matches the
+        shock (one biological minute) and is tracked separately.
+        """
+        if self.t - self.last_reward < self.refractory_s:
+            self.reward_pending = False
+            return False
+        self.reward_elig = float(np.max(self.mb.eligibility)) if self.mb.eligibility.size else 0.0
+        self.mb.reward_us()
+        self.mb.open_reward_window(self.bio_min)
+        self.last_reward = self.t
+        self.n_rewards += 1
+        self.reward_pending = False
+        return True
+
     def set_eps(self, on: bool) -> None:
         self.eps_on = bool(on)
         self.dan.eps = self._eps_value if self.eps_on else 0.0
@@ -135,14 +165,32 @@ class Brain:
         ``bias`` is forwarded to ``wheel_speeds``. ``None`` keeps the arena
         cruise ``WHEEL_BIAS``. The robot passes 0 unless exploration is on.
         """
-        avoid_left, kenyon_left = self.mb.avoid(pn_left)
-        avoid_right, kenyon_right = self.mb.avoid(pn_right)
+        avoid_left, approach_left, kenyon_left = self.mb.valence(pn_left)
+        avoid_right, approach_right, kenyon_right = self.mb.valence(pn_right)
         stored, applied = update_avoid_spin(self.avoid_spin, avoid_left, avoid_right)
         self.avoid_spin = stored
         left, right = wheel_speeds(
-            pn_left, pn_right, avoid_left, avoid_right, bias=bias, spin=applied
+            pn_left,
+            pn_right,
+            avoid_left,
+            avoid_right,
+            bias=bias,
+            spin=applied,
+            approach_left=approach_left,
+            approach_right=approach_right,
         )
-        self._seen = (pn_left, pn_right, avoid_left, avoid_right, kenyon_left, kenyon_right, left, right)
+        self._seen = (
+            pn_left,
+            pn_right,
+            avoid_left,
+            avoid_right,
+            approach_left,
+            approach_right,
+            kenyon_left,
+            kenyon_right,
+            left,
+            right,
+        )
         return avoid_left, avoid_right, left, right
 
     def integrate(self, dt, in_train=False) -> Step:
@@ -151,8 +199,20 @@ class Brain:
         Call ``sense`` first. The shock uses the eligibility left by earlier
         steps; this step's Kenyon cells update eligibility afterwards.
         """
-        pn_left, pn_right, avoid_left, avoid_right, kenyon_left, kenyon_right, left, right = self._seen
+        (
+            pn_left,
+            pn_right,
+            avoid_left,
+            avoid_right,
+            approach_left,
+            approach_right,
+            kenyon_left,
+            kenyon_right,
+            left,
+            right,
+        ) = self._seen
         shocked = self.punish() if self.shock_pending else False
+        rewarded = self.reward() if self.reward_pending else False
         # Subdivide so each Euler piece is at most one compression-1 tick
         # (0.02 biological minutes). A 50 Hz tick at compression 5 is five
         # pieces with h/tau = 0.2. A shorter arena step whose biological
@@ -180,7 +240,18 @@ class Brain:
                 compression=comp,
             )
             self.t += h_robot
-        self.last = Step(avoid_left, avoid_right, left, right, shocked, forgetting, coincidence)
+        self.last = Step(
+            avoid_left,
+            avoid_right,
+            left,
+            right,
+            shocked,
+            forgetting,
+            coincidence,
+            approach_left,
+            approach_right,
+            rewarded,
+        )
         return self.last
 
     def step(self, pn_left, pn_right, dt, in_train=False, bias=None) -> Step:
@@ -237,9 +308,12 @@ class Brain:
             "S": float(self.mb.S[:, mask].mean()),
             "ARM": float(self.mb.A[:, mask].mean()),
             "LTM": float(self.mb.L[:, mask].mean()),
+            "R_S": float(self.mb.R_S[mask].mean()),
+            "R_L": float(self.mb.R_L[mask].mean()),
             "phi": float(self.mb.phi),
             "bio_min": float(self.bio_min),
             "shocks": int(self.n_shocks),
+            "rewards": int(self.n_rewards),
         }
 
     def status(self) -> dict:
@@ -248,16 +322,18 @@ class Brain:
         if last is None:
             mode = "wait"
             avoid = (0.0, 0.0)
+            approach = (0.0, 0.0)
             wheels = (0.0, 0.0)
+            rewarded = False
         else:
             avoid = (last.avoid_left, last.avoid_right)
+            approach = (last.approach_left, last.approach_right)
             wheels = (last.wheel_left, last.wheel_right)
-            bright = 0.0
-            if self._seen is not None:
-                bright = max(float(self._seen[0][8]), float(self._seen[1][8]))
+            rewarded = bool(last.rewarded)
+            # Naive colour is balanced, so brightness alone is not approach.
             if max(avoid) > 0.15:
                 mode = "avoid"
-            elif bright > 0.05:
+            elif max(approach) > 0.05:
                 mode = "approach"
             else:
                 mode = "wait"
@@ -273,6 +349,9 @@ class Brain:
             "S": traces["S"],
             "ARM": traces["ARM"],
             "LTM": traces["LTM"],
+            "R_S": traces["R_S"],
+            "R_L": traces["R_L"],
+            "rewards": traces["rewards"],
             "phi": traces["phi"],
             "ltm_window": schedule["window"],
             "rounds": schedule["rounds"],
@@ -285,8 +364,11 @@ class Brain:
             "mp1": float(self.dan.D[0]),
             "mv1": float(self.dan.D[1]),
             "shock_elig": float(self.shock_elig),
+            "reward_elig": float(self.reward_elig),
+            "rewarded": rewarded,
             "note": self.operator_note(schedule),
             "avoid": avoid,
+            "approach": approach,
             "wheels": wheels,
             "robot_s": self.t,
         }
@@ -366,6 +448,9 @@ class Brain:
             self.mb.S.nbytes
             + self.mb.A.nbytes
             + self.mb.L.nbytes
+            + self.mb.R_S.nbytes
+            + self.mb.R_L.nbytes
+            + self.mb.R_tag.nbytes
             + self.mb.eligibility.nbytes
             + self.mb.idx.nbytes
             + self.dan.D.nbytes

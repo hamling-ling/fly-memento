@@ -15,8 +15,10 @@ def flop_budget(n_kc=N_KC, claws=N_CLAWS, n_comp=N_COMPARTMENTS) -> dict[str, in
         "pn": 2 * (8 * 3 * 6),
         "kc": 2 * (n_kc * claws + n_kc * 3),
         "mbon": 2 * (n_comp * n_kc * 3),
+        "mbon_pam": 2 * (n_kc * 3),
         "dan": 2 * 20,
         "mem": n_comp * n_kc * 20,
+        "pam": n_kc * 12,
         "motor": 30,
     }
 
@@ -27,7 +29,9 @@ def mcu_state_bytes(n_kc=N_KC, claws=N_CLAWS, n_comp=N_COMPARTMENTS) -> int:
     Python stores the same traces as float32. The live ``idx`` array is also
     uint8. The 64-byte miscellaneous pad matches the original budget note.
     """
-    return n_kc * claws + n_comp * n_kc * 3 * 4 + n_kc * 4 + 6 * 4 + 64
+    # Claws, PPL1 S/A/L, eligibility, PAM R_S/R_L/R_tag, DAN placeholder, pad.
+    pam = 3 * n_kc * 4
+    return n_kc * claws + n_comp * n_kc * 3 * 4 + n_kc * 4 + pam + 6 * 4 + 64
 
 
 def flops_per_step() -> int:

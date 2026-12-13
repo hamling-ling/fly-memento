@@ -160,19 +160,17 @@ def test_green_and_yellow_are_not_conditioned_colours():
 
 
 def test_owner_noise_plus_the_arena_bias_is_the_creep():
-    """Ungated, these fractions are about 0.022 and 0.026 m/s.
+    """Ungated specks do not steer. Both wheels are the arena cruise.
 
-    On the FM90 map that was pulse 18 / 20. The STS3032 map is linear
-    steps/s of the same speeds: 482 and 561. The robot gates the fractions
-    and passes bias 0, which the next test checks.
+    The cruise is 0.35 * 0.06 m/s, 456 steps/s on the STS3032 map. The
+    robot gates the fractions and passes bias 0, which the next test checks.
     """
     raw_l = pn_code([0.01, 0.00], [CS_PLUS_HUE, CS_MINUS_HUE])
     raw_r = pn_code([0.03, 0.01], [CS_PLUS_HUE, CS_MINUS_HUE])
     left, right = wheel_speeds(raw_l, raw_r, 0.0, 0.0)
-    pulse_r, pulse_l = wheel_pulses(left, right)
-    assert round(right, 3) == 0.022
-    assert pulse_r == 482
-    assert pulse_l == 561
+    assert abs(left - WHEEL_BIAS * VMAX) < 1e-9
+    assert abs(right - WHEEL_BIAS * VMAX) < 1e-9
+    assert wheel_pulses(left, right) == (456, 456)
 
 
 def test_noise_fractions_do_not_reach_the_brain_or_the_wheels():
@@ -202,18 +200,23 @@ def test_no_target_holds_the_wheels():
     assert wheel_pulses(*speeds) == (0, 0)
 
 
-def test_a_real_target_still_approaches_and_avoids():
-    # 0.2 of each eye is past the fraction floor. The motor map no longer
-    # drops a command for being under a pulse dead zone.
+def test_a_real_target_is_neutral_until_valence_is_learned():
+    # 0.2 of each eye is past the fraction floor. Naive valence is balanced,
+    # so the wheels stay at 0. A PAM approach signal drives forward, and
+    # avoidance on the left eye speeds that wheel (a turn away from it).
     left, right = pn_from_fractions({"red_l": 0.2, "red_r": 0.2, "blue_l": 0.0, "blue_r": 0.0})
     plain = wheel_speeds(left, right, 0.0, 0.0, bias=0.0)
+    approached = wheel_speeds(
+        left, right, 0.0, 0.0, bias=0.0, approach_left=0.8, approach_right=0.8
+    )
     turned = wheel_speeds(left, right, 0.4, 0.0, bias=0.0)
-    plain_s = settle_speeds(*plain, WHEEL_STOP_MPS)
-    turned_s = settle_speeds(*turned, WHEEL_STOP_MPS)
-    assert plain_s[0] > 0.0 and plain_s[1] > 0.0
-    assert wheel_pulses(*plain_s) != (0, 0)
-    assert turned_s[0] > plain_s[0]
-    assert drive_name(left, right, 0.0, 0.0, 0.0) == "approach"
+    assert plain == (0.0, 0.0)
+    assert approached[0] > 0.0 and approached[1] > 0.0
+    assert wheel_pulses(*approached) != (0, 0)
+    assert turned[0] > turned[1]
+    assert drive_name(
+        left, right, 0.0, 0.0, 0.0, approach_left=0.8, approach_right=0.8
+    ) == "approach"
     assert drive_name(left, right, 0.4, 0.0, 0.0) == "avoid"
 
 
@@ -270,10 +273,17 @@ def test_speed_scale_keeps_idle_and_scales_approach_and_avoid():
     assert held == (0.0, 0.0)
     assert _robot(*held, "none") == (0.0, 0.0)
 
-    # Equal eyes: the difference is 0, so steer and the yaw cap do nothing.
+    # Equal learned approach: the difference is 0, so steer and the yaw cap do nothing.
+    # Naive colour (approach 0) is not this command.
     red_l, red_r = pn_from_fractions({"red_l": 1.0, "red_r": 1.0, "blue_l": 0.0, "blue_r": 0.0})
-    eq_l, eq_r = wheel_speeds(red_l, red_r, 0.0, 0.0, bias=0.0)
-    assert drive_name(red_l, red_r, 0.0, 0.0, 0.0) == "approach"
+    naive_l, naive_r = wheel_speeds(red_l, red_r, 0.0, 0.0, bias=0.0)
+    assert naive_l == 0.0 and naive_r == 0.0
+    eq_l, eq_r = wheel_speeds(
+        red_l, red_r, 0.0, 0.0, bias=0.0, approach_left=1.0, approach_right=1.0
+    )
+    assert drive_name(
+        red_l, red_r, 0.0, 0.0, 0.0, approach_left=1.0, approach_right=1.0
+    ) == "approach"
     assert abs(eq_l - 0.06) < 1e-9 and abs(eq_r - 0.06) < 1e-9
     out_l, out_r = _robot(eq_l, eq_r, "approach")
     assert abs(out_l - eq_l * SPEED_SCALE) < 1e-12
@@ -281,8 +291,12 @@ def test_speed_scale_keeps_idle_and_scales_approach_and_avoid():
     assert abs(out_l - 0.18) < 1e-12
 
     blue_l, blue_r = pn_from_fractions({"red_l": 0.0, "red_r": 0.0, "blue_l": 0.5, "blue_r": 0.5})
-    blue_eq_l, blue_eq_r = wheel_speeds(blue_l, blue_r, 0.0, 0.0, bias=0.0)
-    assert drive_name(blue_l, blue_r, 0.0, 0.0, 0.0) == "approach"
+    blue_eq_l, blue_eq_r = wheel_speeds(
+        blue_l, blue_r, 0.0, 0.0, bias=0.0, approach_left=1.0, approach_right=1.0
+    )
+    assert drive_name(
+        blue_l, blue_r, 0.0, 0.0, 0.0, approach_left=1.0, approach_right=1.0
+    ) == "approach"
     scaled_l, scaled_r = _robot(blue_eq_l, blue_eq_r, "approach")
     assert abs(scaled_l - blue_eq_l * SPEED_SCALE) < 1e-12
     assert abs(scaled_r - blue_eq_r * SPEED_SCALE) < 1e-12
@@ -311,8 +325,12 @@ def test_approach_shrinks_the_difference_and_avoid_does_not():
     left_pn, right_pn = pn_from_fractions(
         {"red_l": 0.0, "red_r": 0.0, "blue_l": 0.15, "blue_r": 0.8}
     )
-    brain_l, brain_r = wheel_speeds(left_pn, right_pn, 0.0, 0.0, bias=0.0)
-    assert drive_name(left_pn, right_pn, 0.0, 0.0, 0.0) == "approach"
+    brain_l, brain_r = wheel_speeds(
+        left_pn, right_pn, 0.0, 0.0, bias=0.0, approach_left=0.3, approach_right=0.9
+    )
+    assert drive_name(
+        left_pn, right_pn, 0.0, 0.0, 0.0, approach_left=0.3, approach_right=0.9
+    ) == "approach"
     assert abs(brain_r - brain_l) > 1e-3
     scaled_mean = 0.5 * (brain_l + brain_r) * SPEED_SCALE
     scaled_diff = (brain_r - brain_l) * SPEED_SCALE
@@ -348,15 +366,24 @@ def _filled(colour):
     return pn_from_fractions(fractions)
 
 
-def _avoid_step(colour, avoid_left, avoid_right, spin):
+def _avoid_step(colour, avoid_left, avoid_right, spin, approach_left=0.0, approach_right=0.0):
     """The brain pair, including the held spin the robot may then drop."""
     pn_left, pn_right = _filled(colour)
     step_left, step_right = wheel_speeds(
-        pn_left, pn_right, avoid_left, avoid_right, bias=EXPLORE_BIAS, spin=spin
+        pn_left,
+        pn_right,
+        avoid_left,
+        avoid_right,
+        bias=EXPLORE_BIAS,
+        spin=spin,
+        approach_left=approach_left,
+        approach_right=approach_right,
     )
     step = SimpleNamespace(
         avoid_left=avoid_left,
         avoid_right=avoid_right,
+        approach_left=approach_left,
+        approach_right=approach_right,
         wheel_left=step_left,
         wheel_right=step_right,
     )
@@ -426,8 +453,17 @@ def test_off_centre_avoidance_turns_away_from_the_stronger_eye():
 
 def test_approach_and_idle_are_unchanged_without_the_held_spin(monkeypatch):
     pn_left, pn_right = _filled("red")
-    step_l, step_r = wheel_speeds(pn_left, pn_right, 0.0, 0.0, bias=EXPLORE_BIAS, spin=0.0)
-    step = SimpleNamespace(avoid_left=0.0, avoid_right=0.0, wheel_left=step_l, wheel_right=step_r)
+    step_l, step_r = wheel_speeds(
+        pn_left, pn_right, 0.0, 0.0, bias=EXPLORE_BIAS, spin=0.0, approach_left=1.0, approach_right=1.0
+    )
+    step = SimpleNamespace(
+        avoid_left=0.0,
+        avoid_right=0.0,
+        approach_left=1.0,
+        approach_right=1.0,
+        wheel_left=step_l,
+        wheel_right=step_r,
+    )
     forward = wheel_command(pn_left, pn_right, step, 0.0)
     assert forward[0] == forward[1]
     assert forward[0] > 0.0
@@ -458,8 +494,8 @@ def test_avoid_spin_env_restores_the_held_turn(monkeypatch):
             assert source == "avoid"
             assert (v_left, v_right) == _robot(step.wheel_left, step.wheel_right, "avoid")
 
-            # At the spin threshold the retreat has not yet beaten approach.
-            # Counting the held yaw is what makes the name ``avoid``.
+            # Mild unrewarded avoidance still reverses. The held yaw turns
+            # the pair, and retreat plus that yaw are scored as avoidance.
             mild_l, mild_r, mild = _avoid_step("blue", 0.35, 0.35, spin=1.0)
             mild_v_l, mild_v_r, mild_source = wheel_command(mild_l, mild_r, mild, 1.0)
             assert mild_v_l != mild_v_r
@@ -470,8 +506,17 @@ def test_avoid_spin_env_restores_the_held_turn(monkeypatch):
             importlib.reload(config)
         assert config.AVOID_SPIN is False
 
-    # Same mild pair with the flag off is straight approach, not a turn.
+    # Same mild pair with the flag off is straight retreat: nothing has been
+    # rewarded, so there is no approach term for the avoidance to beat.
     pn_left, pn_right, step = _avoid_step("blue", 0.35, 0.35, spin=1.0)
+    v_left, v_right, source = wheel_command(pn_left, pn_right, step, 1.0)
+    assert v_left == v_right
+    assert v_left < 0.0
+    assert source == "avoid"
+    # A learned approach that outweighs that avoidance stays forward and straight.
+    pn_left, pn_right, step = _avoid_step(
+        "blue", 0.35, 0.35, spin=1.0, approach_left=1.0, approach_right=1.0
+    )
     v_left, v_right, source = wheel_command(pn_left, pn_right, step, 1.0)
     assert v_left == v_right
     assert v_left > 0.0
@@ -756,14 +801,14 @@ def test_dry_loop_logs_a_shock_with_traces_and_pulses(capsys):
 
 
 def test_dry_loop_sends_wheel_commands_for_a_red_frame():
+    """Naive red is balanced, so the loop holds the wheels."""
     brain = make_brain(0, compression=1.0)
     eyes = Eyes()
     eyes.frame = _solid(PAPER_RED)
     motors = ListMotors()
     run(brain=brain, eyes=eyes, motors=motors, port=0, duration=0.25, dry=True)
     assert motors.commands
-    assert motors.commands[-1] == (0, 0)
-    assert any(right != 0 or left != 0 for right, left in motors.commands[:-1])
+    assert all(command == (0, 0) for command in motors.commands)
 
 
 def test_dry_loop_logs_the_scaled_command_in_metres_and_steps(capsys):
@@ -781,8 +826,28 @@ def test_dry_loop_logs_the_scaled_command_in_metres_and_steps(capsys):
         clock=_Clock(),
     )
     text = capsys.readouterr().out
-    # Full red, no memory: both wheels at VMAX, then × SPEED_SCALE.
-    # The log is that command, not the brain's 0.06 m/s.
+    # Naive red: balanced MBONs, bias 0, wheels stay at 0.
+    assert "wheel R:0.000 L:0.000" in text
+    assert "drive none" in text
+    assert all(command == (0, 0) for command in motors.commands)
+
+    # A fully depressed avoidance MBON (R_L = 1) is approach at VMAX,
+    # then × SPEED_SCALE. The log is that command, not the brain's 0.06 m/s.
+    rewarded = make_brain(0, compression=1.0)
+    rewarded.mb.R_L[:] = 1.0
+    eyes = Eyes()
+    eyes.frame = _solid(PAPER_RED)
+    motors = ListMotors()
+    run(
+        brain=rewarded,
+        eyes=eyes,
+        motors=motors,
+        port=0,
+        duration=0.25,
+        dry=True,
+        clock=_Clock(),
+    )
+    text = capsys.readouterr().out
     assert "wheel R:0.180 L:0.180" in text
     assert "wheel R:0.060" not in text
     assert "pulse R:3911 L:3911" in text

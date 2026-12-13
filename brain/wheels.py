@@ -1,9 +1,11 @@
-"""Crossed light approach plus repulsive learned avoidance.
+"""Learned valence: crossed approach plus ipsilateral avoidance.
 
-The approach term is Braitenberg vehicle 2b, the same sign as fly-car's
-DNa02 path: a bright right eye speeds the left wheel, so the robot turns
-toward the light. Learned avoidance is ipsilateral and turns the robot away
-from the stronger eye.
+Approach is Braitenberg vehicle 2b on the PAM signal, the same sign as
+fly-car's DNa02 path: approach in the right eye speeds the left wheel, so
+the robot turns toward that eye. Avoidance is ipsilateral and turns the
+robot away from the stronger punished eye. Brightness is not a drive. With
+both signals at 0 the only command is the cruise bias, so a naive eye does
+not steer and a robot with bias 0 holds still.
 
 The ipsilateral pair used to keep a positive common mode, so equal avoidance
 on both eyes commanded full forward and the robot drove into a centred
@@ -37,10 +39,6 @@ def _unit(value: float) -> float:
     return min(1.0, max(0.0, float(value)))
 
 
-def _bright(pn) -> float:
-    return min(1.0, max(0.0, float(pn[8]) * 2.0))
-
-
 def update_avoid_spin(previous: float, avoid_left: float, avoid_right: float) -> tuple[float, float]:
     """Remember a turn and say whether to apply it on this step.
 
@@ -63,14 +61,27 @@ def update_avoid_spin(previous: float, avoid_left: float, avoid_right: float) ->
     return stored, stored
 
 
-def _commands(pn_left, pn_right, avoid_left, avoid_right, bias, spin):
+def _commands(
+    pn_left,
+    pn_right,
+    avoid_left,
+    avoid_right,
+    bias,
+    spin,
+    approach_left=0.0,
+    approach_right=0.0,
+):
+    # The eyes stay in the signature so every caller can keep passing them.
+    # Steering uses the valence signals, not brightness.
+    del pn_left, pn_right
     cruise = WHEEL_BIAS if bias is None else float(bias)
-    bright_left = _bright(pn_left)
-    bright_right = _bright(pn_right)
     left_avoid = _unit(avoid_left)
     right_avoid = _unit(avoid_right)
-    approach_left = WHEEL_APPROACH * bright_right * (1.0 - right_avoid)
-    approach_right = WHEEL_APPROACH * bright_left * (1.0 - left_avoid)
+    left_app = _unit(approach_left)
+    right_app = _unit(approach_right)
+    # A punished eye does not also pull. Right-eye approach speeds the left wheel.
+    approach_left = WHEEL_APPROACH * right_app * (1.0 - right_avoid)
+    approach_right = WHEEL_APPROACH * left_app * (1.0 - left_avoid)
     # Ipsilateral speed-up and a half-size contralateral brake. The shared
     # part of that pair is forward; take it out so a centred colour does not
     # charge.
@@ -84,21 +95,51 @@ def _commands(pn_left, pn_right, avoid_left, avoid_right, bias, spin):
     return left, right, abs(approach_left) + abs(approach_right), abs(raw_left - common) + abs(raw_right - common) + 2.0 * retreat + 2.0 * abs(yaw), abs(cruise) * 2.0
 
 
-def wheel_speeds(pn_left, pn_right, avoid_left, avoid_right, vmax=VMAX, bias=None, spin=0.0):
+def wheel_speeds(
+    pn_left,
+    pn_right,
+    avoid_left,
+    avoid_right,
+    vmax=VMAX,
+    bias=None,
+    spin=0.0,
+    approach_left=0.0,
+    approach_right=0.0,
+):
     """Left and right speeds in metres per second.
 
     ``bias`` is the dark cruise. The arena omits it and keeps ``WHEEL_BIAS``.
     The robot passes ``EXPLORE_BIAS``, which defaults to 0. ``spin`` is the
     held symmetric-avoidance turn from ``update_avoid_spin`` (-1, 0, or +1).
+    ``approach_*`` is the PAM valence of each eye. Both default to 0, which
+    is the naive balance: no steering from colour.
     """
-    left, right, _approach, _avoid, _explore = _commands(pn_left, pn_right, avoid_left, avoid_right, bias, spin)
+    left, right, _approach, _avoid, _explore = _commands(
+        pn_left,
+        pn_right,
+        avoid_left,
+        avoid_right,
+        bias,
+        spin,
+        approach_left,
+        approach_right,
+    )
     return (
         float(np.clip(left, -1.0, 1.0) * vmax),
         float(np.clip(right, -1.0, 1.0) * vmax),
     )
 
 
-def drive_name(pn_left, pn_right, avoid_left, avoid_right, bias=0.0, spin=0.0) -> str:
+def drive_name(
+    pn_left,
+    pn_right,
+    avoid_left,
+    avoid_right,
+    bias=0.0,
+    spin=0.0,
+    approach_left=0.0,
+    approach_right=0.0,
+) -> str:
     """Which term is carrying the command: explore, approach, or avoid.
 
     The caller prints ``none`` when the settled command is zero. Ties go to
@@ -106,7 +147,14 @@ def drive_name(pn_left, pn_right, avoid_left, avoid_right, bias=0.0, spin=0.0) -
     so a centred punished colour is not labelled as approach.
     """
     _left, _right, approach, avoid, explore = _commands(
-        pn_left, pn_right, avoid_left, avoid_right, bias, spin
+        pn_left,
+        pn_right,
+        avoid_left,
+        avoid_right,
+        bias,
+        spin,
+        approach_left,
+        approach_right,
     )
     name = "explore"
     score = explore

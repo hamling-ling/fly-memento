@@ -74,6 +74,8 @@ def wheel_command(pn_left, pn_right, step, stored_spin):
     used. Retreat then stays ``avoid``, and the held turn is not labelled
     as approach.
     """
+    approach_left = float(getattr(step, "approach_left", 0.0))
+    approach_right = float(getattr(step, "approach_right", 0.0))
     if config.AVOID_SPIN:
         brain_left = float(step.wheel_left)
         brain_right = float(step.wheel_right)
@@ -90,6 +92,8 @@ def wheel_command(pn_left, pn_right, step, stored_spin):
             step.avoid_right,
             bias=EXPLORE_BIAS,
             spin=0.0,
+            approach_left=approach_left,
+            approach_right=approach_right,
         )
         spin = 0.0
     if brain_left == 0.0 and brain_right == 0.0:
@@ -102,6 +106,8 @@ def wheel_command(pn_left, pn_right, step, stored_spin):
             step.avoid_right,
             EXPLORE_BIAS,
             spin,
+            approach_left=approach_left,
+            approach_right=approach_right,
         )
     # Robot only. The brain pair stays inside VMAX. Scale it, shrink
     # an approach's wheel difference, then cap yaw on the measured
@@ -133,7 +139,13 @@ def _busy(step, pulses, fractions, punished, mode) -> bool:
         or mode != "wait"
         or pulses != (0, 0)
         or seen >= 0.05
-        or max(step.avoid_left, step.avoid_right) >= 0.05
+        or max(
+            step.avoid_left,
+            step.avoid_right,
+            getattr(step, "approach_left", 0.0),
+            getattr(step, "approach_right", 0.0),
+        )
+        >= 0.05
     )
 
 
