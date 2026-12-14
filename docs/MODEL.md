@@ -131,13 +131,13 @@ S \leftarrow S + \eta_p\, e\,(1-S)
 
 $`\eta_p`$ は罰1回の増分の大きさである。$`e`$ が大きい KC ほど大きく増え、S が1に近いほど増えにくい。学習がオフのときは S は変わらないが、振動子への罰パルス $`u_{\mathrm{ext}}`$ は出る。
 
-罰の要求には不応期（9節）があり、そのあいだに来た要求は捨てる。通った要求は、罰パルス $`u_{\mathrm{ext}}`$ を初期値にする。走行中の減衰は、各小ステップで
+罰の要求には不応期（9節）があり、そのあいだに来た要求は捨てる。通った要求は、罰パルス $`u_{\mathrm{ext}}`$ を初期値にする。その後は生物時間で直線的に減衰し、0で止まる。
 
 ```math
-u_{\mathrm{ext}} \leftarrow \max(0,\ u_{\mathrm{ext}} - 5\cdot\rho\cdot h_{\mathrm{robot}})
+\dot u_{\mathrm{ext}} = -\lambda_u \quad (u_{\mathrm{ext}} \gt 0)
 ```
 
-のように、直線的に減衰させる。指数減衰ではない。停車中も同じ傾きで減る（3節）。
+$`\lambda_u`$ は罰パルスの減衰の傾きである。指数減衰ではない。
 
 ### 2.4 PPL1 の 2 細胞と ε
 
@@ -170,25 +170,17 @@ c_0 = 1 + \ell \ln(D_{\max}-1)
 u_i = 1 + o + u_{\mathrm{ext}} + g_{s,i}(D_i-1) - g_{a,i}(a_i-1) + \varepsilon(D_{1-i}-D_i)
 ```
 
-```math
-a_i \leftarrow a_i + \frac{h}{\tau_{a,i}}(D_i - a_i)
-```
-
-```math
-D_i \leftarrow D_i + \frac{h}{\tau}\big(\sigma(u_i) - D_i\big)
-```
-
-ギャップ項は更新前の $`D`$ だけで組む。振動子へ渡す原生時間は、小ステップの生物分 $`h_{\mathrm{bio}}`$ と数値が等しい。先に $`h_{\mathrm{bio}}`$ が圧縮1の1ステップ分以下まで割られているため、内側の分割は1個になる。振動を切る場合は $`g_s`$ と $`g_a`$ の項だけを0にし、$`\varepsilon`$ は残す。
+振動を切る場合は $`g_s`$ と $`g_a`$ の項だけを0にし、$`\varepsilon`$ は残す。
 
 $`\varepsilon`$ は、MP1とMV1が電気的に結ばれているという作業仮説である。これを裏付ける測定は無い。
 
 疲労は $`\varphi`$ で、振動子への加算は $`o`$（9節）だけである。短い休息が $`\varphi`$ を 1 にし、その後は
 
 ```math
-\varphi \leftarrow \varphi \exp\Big(-\frac{\Delta t_{\mathrm{bio}}}{\tau_\varphi}\Big)
+\tau_\varphi \dot\varphi = -\varphi
 ```
 
-と減衰する。これは線形 ODE の厳密解である。$`[0,1]`$ の範囲には切り取らない。$`\varphi=1`$ はデータから導いた状態ではなく、外から置いている。長い休息が来ても 0 には戻さない。
+と減衰する。$`\tau_\varphi`$ は疲労の時定数である。$`[0,1]`$ の範囲には切り取らない。$`\varphi=1`$ はデータから導いた状態ではなく、外から置いている。長い休息が来ても 0 には戻さない。
 
 ドーパミンから記憶への信号は、基準値1を超えた分だけである。$`F`$ は区画ごとの忘却駆動、$`Z`$ は2細胞の一致の信号である。$`r_i=\max(D_i-1,\ 0)`$ として
 
@@ -208,11 +200,13 @@ $`N`$ は9節の表の、そのセットの正規化定数である。3区画目
 
 ### 2.5 記憶の固定。ARM と LTM
 
-生物時間のステップは $`\Delta t_{\mathrm{bio}}=\rho\cdot\Delta t_{\mathrm{robot}}`$ である。一致信号 $`Z`$ をゆっくり平均したものが $`z`$ で、スカラーである。小ステップの中では適格痕跡の直後に更新する。
+生物時間のステップは $`\Delta t_{\mathrm{bio}}=\rho\cdot\Delta t_{\mathrm{robot}}`$ である。一致信号 $`Z`$ をゆっくり平均したものが $`z`$ で、スカラーである。
 
 ```math
-z \leftarrow z + \frac{\Delta t_{\mathrm{bio}}}{\tau_z}(Z-z)
+\tau_z \dot z = Z - z
 ```
+
+$`\tau_z`$ はこの平均の時定数である。
 
 S から ARM への流れは、その更新後の $`z`$ を使い、区画 $`c`$ ごとに
 
@@ -244,15 +238,7 @@ W_c = \begin{cases} k_L\, S_c\, \dfrac{Z}{Z+\theta_z} & (t_{\mathrm{bio}} \lt t_
 
 LTM の形成は遅い $`z`$ ではなく、その小ステップの瞬間の $`Z`$ を使う。ARM の変換と消去は、更新後の $`z`$ を使う。比較に使う $`t_{\mathrm{bio}}`$ は、その小ステップで時刻を進める前の値である。
 
-訓練中だけ S の扱いが変わる。試行が開いているあいだ、S から引くのは $`C`$ だけで、$`k_S`$ と $`k_F`$ の減衰は止める。ARM と LTM は訓練中も通常どおり進む。
-
-```math
-S \leftarrow S - \Delta t_{\mathrm{bio}}\, C \quad (\mathrm{training}), \qquad S \leftarrow S + \Delta t_{\mathrm{bio}}\, \dot S \quad (\mathrm{otherwise})
-```
-
-```math
-A \leftarrow A + \Delta t_{\mathrm{bio}}\,\dot A, \quad L \leftarrow L + \Delta t_{\mathrm{bio}}\,\dot L
-```
+訓練中だけ S の扱いが変わる。試行が開いているあいだは $`\dot S_c = -C_c`$ とし、$`k_S`$ と $`k_F`$ の減衰は止める。ARM と LTM は訓練中も通常どおり進む。
 
 痕跡は $`[0,1]`$ の範囲に切り取らない。飽和は罰の $`(1-S)`$ と、出力の $`\min(1, S+A+L)`$ だけである。
 
@@ -708,6 +694,7 @@ $`B`$ は重みの合計（明るさ）である。符号化では赤の色相�
 | $`\tau_e`$ | 適格痕跡 | 生物分 | 2 |
 | 不応期 | 罰の最短間隔 | 生物分 | 1 |
 | $`u_{\mathrm{ext}}`$ の初期 | 罰パルスの高さ | 無次元 | 1.5 |
+| $`\lambda_u`$ | 罰パルスの減衰の傾き | 1/生物分 | 5 |
 | 罰の減衰 | $`u_{\mathrm{ext}}`$ の傾き | 1/生物分 | 5 |
 
 $`g`$ の和は 1 になる。対応は γ1pedc ← PPL101、γ2α′1 ← PPL103、α′2α2 ← PPL105 である。既定の圧縮では、不応期は 0.2 ロボット秒である。罰パルスは高さから傾きで減衰し、0.06 ロボット秒で 0 になる。
