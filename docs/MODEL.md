@@ -101,7 +101,7 @@ s = \min\Big(1,\ \frac{p_8}{0.5}\Big)
 w_{c,j} = 1 - \delta \min(1,\ S_{c,j}+A_{c,j}+L_{c,j})
 ```
 
-区画 $`c`$ の MBON 出力 $`m_c`$ は、活動 KC の重みの平均である。活動する KC が無ければ1（抑圧なし）である。
+$`k_j`$ は $`j`$ 番目の KC の活動で、活動していれば1、していなければ0である（2.2）。区画 $`c`$ の MBON 出力 $`m_c`$ は、活動する KC の重みの平均である。活動する KC が無ければ1（抑圧なし）である。
 
 ```math
 m_c = \begin{cases} 1 & (\sum_j k_j = 0) \\ \frac{\sum_j w_{c,j} k_j}{\sum_j k_j} & (\sum_j k_j \gt 0) \end{cases}
