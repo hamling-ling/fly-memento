@@ -142,14 +142,14 @@ u_{\mathrm{ext}} \leftarrow \max(0,\ u_{\mathrm{ext}} - 5\cdot\rho\cdot h_{\math
 2細胞の連続式は次である。$`D`$ は各細胞の活動、$`a_i`$ は活動に追いつく順応、$`o`$ は疲労からのバイアス、$`\varepsilon`$ は2細胞を結ぶギャップ結合の強さである。$`g_s`$ と $`g_a`$ は振動の形を決める係数で、$`\tau`$ と合わせて値は9節の記号表にある。
 
 ```math
-\tau \dot D_i = -D_i + \mathrm{logi}\big(1 + o + u_{\mathrm{ext}} + g_{s,i}(D_i-1) - g_{a,i}(a_i-1) + \varepsilon(D_{1-i}-D_i)\big)
+\tau \dot D_i = -D_i + \sigma\big(1 + o + u_{\mathrm{ext}} + g_{s,i}(D_i-1) - g_{a,i}(a_i-1) + \varepsilon(D_{1-i}-D_i)\big)
 ```
 
 ```math
 \tau_{a,i} \dot a_i = -a_i + D_i
 ```
 
-飽和は、$`\mathrm{logi}(1,\ D_{\max})=1`$ になるようにずらしたロジスティックである。$`c_0`$ が中心、$`\ell`$ が幅である。
+飽和はロジスティック関数 $`\sigma`$ で、$`\sigma(1)=1`$ になるようにずらしてある。$`c_0`$ が中心、$`\ell`$ が幅である。
 
 ```math
 \ell = 1 - \frac{1}{D_{\max}}, \quad
@@ -157,7 +157,7 @@ c_0 = 1 + \ell \ln(D_{\max}-1)
 ```
 
 ```math
-\mathrm{logi}(x,\ D_{\max}) = \frac{D_{\max}}{1+\exp\big(-\frac{x-c_0}{\ell}\big)}
+\sigma(x) = \frac{D_{\max}}{1+\exp\big(-\frac{x-c_0}{\ell}\big)}
 ```
 
 2細胞の性質は少しずらしてある。細胞0は $`(g_s,\ g_a,\ \tau_a)`$ のまま、細胞1は $`g_a`$ を0.95倍、$`\tau_a`$ を1.1倍する。$`g_s`$ は両細胞で同じである。
@@ -173,7 +173,7 @@ a_i \leftarrow a_i + \frac{h}{\tau_{a,i}}(D_i - a_i)
 ```
 
 ```math
-D_i \leftarrow D_i + \frac{h}{\tau}\big(\mathrm{logi}(u_i,\ D_{\max}) - D_i\big)
+D_i \leftarrow D_i + \frac{h}{\tau}\big(\sigma(u_i) - D_i\big)
 ```
 
 ギャップ項は更新前の $`D`$ だけで組む。振動子へ渡す原生時間は、小ステップの生物分 $`h_{\mathrm{bio}}`$ と数値が等しい。先に $`h_{\mathrm{bio}}`$ が圧縮1の1ステップ分以下まで割られているため、内側の分割は1個になり、各小ステップは圧縮1の Euler 1ステップと一致する。振動を切る場合は $`g_s`$ と $`g_a`$ の項だけを0にし、$`\varepsilon`$ は残す。
