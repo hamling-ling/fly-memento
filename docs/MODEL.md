@@ -137,7 +137,7 @@ $`\eta_p`$ は罰1回の増分の大きさである。$`e`$ が大きい KC ほ�
 \dot u_{\mathrm{ext}} = -\lambda_u \quad (u_{\mathrm{ext}} \gt 0)
 ```
 
-$`\lambda_u`$ は罰パルスの減衰の傾きである。指数減衰ではない。
+$`\lambda_u`$ は罰パルスの減衰の傾きである。
 
 ### 2.4 PPL1 の 2 細胞と ε
 
