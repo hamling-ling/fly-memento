@@ -158,11 +158,6 @@ $`u_i`$ は細胞 $`i`$ への入力の合計である。$`1`$ は基準値で�
   \tau_{a,i} \dot a_i &= -a_i + D_i \\
   \tau_\varphi \dot\varphi &= -\varphi
 \end{aligned}
-
-
-```
-
-```math
 ```
 
 飽和はシグモイド関数 $`\sigma`$ で表す。最大値は $`D_{\max}`$、$`c_0`$ が中心、$`\ell`$ が幅である。$`\ell`$ と $`c_0`$ は、$`\sigma(1)=1`$（基準値1が保たれる）と $`x=1`$ での傾きが1（基準の近くでは入力がそのまま通る）の2つの条件から決まる。
@@ -214,23 +209,13 @@ C_c = \frac{k_A S_c}{\big(1+\frac{z}{\theta_z}\big)\,\big(1+\frac{\bar L_c}{\the
 $`\bar L_c`$ はその区画の KC 平均である。$`z`$ が大きいと ARM へ移りにくく、LTM が溜まっても移りにくい。
 
 ```math
-\dot S_c = -(k_S + k_F F_c)\,S_c - C_c
-```
-
-```math
-\dot A_c = C_c - k_{Ad} A_c - E_c
-```
-
-```math
-E_c = \begin{cases} k_E\, z\, A_c & (t \lt t_{\mathrm{erase}}) \\ 0 & (t \ge t_{\mathrm{erase}}) \end{cases}
-```
-
-```math
-\dot L_c = W_c - k_{Ld} L_c
-```
-
-```math
-W_c = \begin{cases} k_L\, S_c\, \dfrac{Z}{Z+\theta_z} & (t \lt t_{\mathrm{win}}) \\ 0 & (t \ge t_{\mathrm{win}}) \end{cases}
+\begin{aligned}
+  \dot S_c &= -(k_S + k_F F_c)\,S_c - C_c \\
+  \dot A_c &= C_c - k_{Ad} A_c - E_c \\
+  E_c &= \begin{cases} k_E\, z\, A_c & (t \lt t_{\mathrm{erase}}) \\ 0 & (t \ge t_{\mathrm{erase}}) \end{cases} \\
+  \dot L_c &= W_c - k_{Ld} L_c \\
+  W_c &= \begin{cases} k_L\, S_c\, \dfrac{Z}{Z+\theta_z} & (t \lt t_{\mathrm{win}}) \\ 0 & (t \ge t_{\mathrm{win}}) \end{cases}
+\end{aligned}
 ```
 
 LTM の形成は遅い $`z`$ ではなく、その瞬間の $`Z`$ を使う。
@@ -261,44 +246,38 @@ LTM の形成は遅い $`z`$ ではなく、その瞬間の $`Z`$ を使う。
 報酬側の不応期の外なら、全 KC に
 
 ```math
-R_S \leftarrow R_S + \eta_{RS}\, e\,(1-R_S), \quad
-R_{\mathrm{tag}} \leftarrow R_{\mathrm{tag}} + e\,(1-R_{\mathrm{tag}})
+\begin{aligned}
+  R_S &\leftarrow R_S + \eta_{RS}\, e\,(1-R_S) \\
+  R_{\mathrm{tag}} &\leftarrow R_{\mathrm{tag}} + e\,(1-R_{\mathrm{tag}})
+\end{aligned}
 ```
-
 を足し、窓の終わりを今から窓の長さだけ先に置く。
 
 ```math
-\dot R_S = -k_{RS} R_S
+\begin{aligned}
+  \dot R_S &= -k_{RS} R_S \\
+  \dot R_L &= \begin{cases}
+    k_{RL}\, R_{\mathrm{tag}}\,(1-R_L) - k_{RLd} R_L & (t \lt t_{\mathrm{win},R}) \\
+    -k_{RLd} R_L & (t \ge t_{\mathrm{win},R})
+  \end{cases} \\
+  \dot R_{\mathrm{tag}} &= \begin{cases}
+    0 & (t \lt t_{\mathrm{win},R}) \\
+    -k_{\mathrm{tag}} R_{\mathrm{tag}} & (t \ge t_{\mathrm{win},R})
+  \end{cases}
+\end{aligned}
 ```
 
-```math
-\dot R_L = \begin{cases}
-k_{RL}\, R_{\mathrm{tag}}\,(1-R_L) - k_{RLd} R_L & (t \lt t_{\mathrm{win},R}) \\
--k_{RLd} R_L & (t \ge t_{\mathrm{win},R})
-\end{cases}
-```
-
-```math
-\dot R_{\mathrm{tag}} = \begin{cases}
-0 & (t \lt t_{\mathrm{win},R}) \\
--k_{\mathrm{tag}} R_{\mathrm{tag}} & (t \ge t_{\mathrm{win},R})
-\end{cases}
-```
 
 窓のあいだタグは一定で、これが Ichinose 2015 の、単試行のあとに持続する PAM-α1 の作業的な置き方である。タグは出力には使われない。
 
 出力は2つの MBON から出る（Owald and Waddell 2015、Aso et al. 2014）。2.3 の $`m_c`$ が接近を促す MBON で、PPL1 側の記憶に抑圧されると回避 $`y`$ になる。回避を促す MBON は PAM 側の記憶に抑圧されると接近 $`a`$ になる。活動する KC が無いときは、どちらの MBON の出力も1である。
 
 ```math
-w^{\mathrm{av}}_j = 1 - \delta_R \min(1,\ R_{S,j}+R_{L,j})
-```
-
-```math
-m_{\mathrm{av}} = \frac{\sum_j w^{\mathrm{av}}_j k_j}{\sum_j k_j}
-```
-
-```math
-a = s\, g_R\,(1-m_{\mathrm{av}})
+\begin{aligned}
+  w^{\mathrm{av}}_j &= 1 - \delta_R \min(1,\ R_{S,j}+R_{L,j}) \\
+  m_{\mathrm{av}} &= \frac{\sum_j w^{\mathrm{av}}_j k_j}{\sum_j k_j} \\
+  a &= s\, g_R\,(1-m_{\mathrm{av}})
+\end{aligned}
 ```
 
 $`g_R\delta_R=1`$ なので、活動 KC の $`R_S+R_L`$ が 1 以上なら $`a=s`$ である。何も覚えていないときは $`m_c=m_{\mathrm{av}}=1`$ で、$`y=a=0`$ である。色が KC を共有しないとき、罰の色は $`y>0,\ a=0`$、報酬の色は $`a>0,\ y=0`$ である。
