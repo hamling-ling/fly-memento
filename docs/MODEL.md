@@ -29,6 +29,7 @@ flowchart TD
   eye["眼ごとの色"] --> pn["PN"]
   pn --> kc["KC"]
   kc --> mbon["接近 MBON"]
+  kc --> mapproach["回避 MBON"]
   mem["S / ARM / LTM"] --> mbon
   pam["報酬記憶"] --> mapproach["回避 MBON"]
   dan["ドーパミン振動子"] --> mem
