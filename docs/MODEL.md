@@ -27,16 +27,16 @@
 ```mermaid
 flowchart TD
   eye["眼ごとの色"] --> pn["PN"]
-  pn --> kc["KC（n_KC 個、k 個が活動）"]
-  kc --> mbon["接近 MBON（罰側、区画ごと）"]
+  pn --> kc["KC"]
+  kc --> mbon["接近 MBON"]
   mem["S / ARM / LTM"] --> mbon
-  pam["報酬記憶 R_S / R_L"] --> mapproach["回避 MBON"]
-  dan["ドーパミン振動子 PPL101・PPL103"] --> mem
+  pam["報酬記憶"] --> mapproach["回避 MBON"]
+  dan["ドーパミン振動子"] --> mem
   us["罰"] --> mem
   reward["報酬"] --> pam
-  phi["疲労 φ（集中学習で生じる）"] --> dan
-  mbon --> avoid["回避 α"]
-  mapproach --> approach["接近 β"]
+  phi["疲労"] --> dan
+  mbon --> avoid["回避"]
+  mapproach --> approach["接近"]
   avoid --> cmd["左右の速度"]
   approach --> cmd
   cmd --> pin["左右の車輪"]
