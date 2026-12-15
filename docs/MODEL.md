@@ -220,6 +220,8 @@ C_c = \frac{k_A S_c}{\big(1+\frac{z}{\theta_z}\big)\,\big(1+\frac{\bar L_c}{\the
 
 $`S_c`$、$`A_c`$、$`L_c`$ は区画 $`c`$ の痕跡で、それぞれ短期記憶、ARM、LTM である。$`k_S`$ は S の自然な減衰の率、$`k_F F_c`$ は忘却駆動による減衰の率である。$`C_c`$ は S から ARM への流れで、S から引かれて ARM に足される。$`k_{Ad}`$ は ARM の減衰の率、$`E_c`$ は消去の流れで、消去の期間 $`t \lt t_{\mathrm{erase}}`$ のあいだだけ $`k_E z A_c`$ になる。$`W_c`$ は LTM への書き込みで、窓 $`t \lt t_{\mathrm{win}}`$ のあいだだけ $`k_L S_c \frac{Z}{Z+\theta_z}`$ になる。$`k_{Ld}`$ は LTM の減衰の率である。
 
+$`t_{\mathrm{erase}}`$ は ARM の消去が終わる時刻、$`t_{\mathrm{win}}`$ は LTM の窓が閉じる時刻である。どちらも、条件を満たした試行の終わりに、それぞれ消去の長さ・窓の長さだけ先に置かれる。
+
 $`W_c`$ の $`\frac{Z}{Z+\theta_z}`$ も同じ型の分数で、$`Z`$ が $`\theta_z`$ のとき半分、$`Z`$ が大きいほど1に近づく。
 
 LTM の形成は遅い $`z`$ ではなく、その瞬間の $`Z`$ を使う。
@@ -255,7 +257,7 @@ LTM の形成は遅い $`z`$ ではなく、その瞬間の $`Z`$ を使う。
   R_{\mathrm{tag}} &\leftarrow R_{\mathrm{tag}} + e\,(1-R_{\mathrm{tag}})
 \end{aligned}
 ```
-を足し、窓の終わりを今から窓の長さだけ先に置く。
+を足し、窓の終わり $`t_{\mathrm{win},R}`$ を今から窓の長さだけ先に置く。
 
 ```math
 \begin{aligned}
