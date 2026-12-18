@@ -682,6 +682,22 @@ k_{\mathrm{app}}\beta(1-\alpha) - k_{\mathrm{av}}\alpha < 0
 である。$`n_{+}`$ は罰にした色を選んだ回数、$`n_{-}`$ はもう一方を選んだ回数で、正が罰にした色を避けることを表す。無選択は分母に入らない。
 
 
+## 文献
+
+Aso, Y., Sitaraman, D., Ichinose, T., et al. (2014). Mushroom body output neurons encode valence and guide memory-based action selection in Drosophila. eLife, 3, e04580. https://doi.org/10.7554/eLife.04580
+
+Berry, J. A., Cervantes-Sandoval, I., Nicholas, E. P., and Davis, R. L. (2012). Dopamine is required for learning and forgetting in Drosophila. Neuron, 74(3), 530–542. https://doi.org/10.1016/j.neuron.2012.04.007
+
+Burke, C. J., Huetteroth, W., Owald, D., et al. (2012). Layered reward signalling through octopamine and dopamine in Drosophila. Nature, 492(7429), 433–437.
+
+Huetteroth, W., Perisse, E., Lin, S., Klappenbach, M., Burke, C., and Waddell, S. (2015). Sweet taste and nutrient value subdivide rewarding dopaminergic neurons in Drosophila. Current Biology, 25(6), 751–758. https://doi.org/10.1016/j.cub.2015.01.036
+
+Ichinose, T., Aso, Y., Yamagata, N., Abe, A., Rubin, G. M., and Tanimoto, H. (2015). Reward signal in a recurrent circuit drives appetitive long-term memory formation. eLife, 4, e10719. https://doi.org/10.7554/eLife.10719
+
+Owald, D. and Waddell, S. (2015). Olfactory learning skews mushroom body output pathways to steer behavioral choice in Drosophila. Current Opinion in Neurobiology, 35, 178–184. https://doi.org/10.1016/j.conb.2015.10.002
+
+Plaçais, P.-Y., Trannoy, S., Isabel, G., et al. (2012). Slow oscillations in two pairs of dopaminergic neurons gate long-term memory formation in Drosophila. Nature Neuroscience, 15(4), 592–599.
+
 ## 付録 記号表
 
 本文と式で使う記号と、その具体的な値を示す。
