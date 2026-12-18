@@ -470,7 +470,11 @@ $`N_{\mathrm{pn}}`$、$`N_{\mathrm{kc}}`$、$`N_{\mathrm{mbon}}`$、$`N_{\mathrm
 
 ![痕跡の推移](figures/traces.png)
 
+上は訓練の入力で、赤は罰にする色、青はもう一方の色、灰色は休息である。違うのは休息の長さだけである。下は痕跡の平均で、分散学習では LTM が残り、集中学習では LTM は上がらず ARM が残る。
+
 ![回避信号](figures/output-linear.png)
+
+罰にした色への回避信号の推移である。直後はどちらも頭打ちで、集中学習のほうが先に薄れる。
 
 保持の PI（performance index、罰にした色を避ける割合を表す指標で、正が回避を表す）は次のとおりである（10の乱数の種、40試行の平均）。
 
@@ -684,11 +688,17 @@ k_{\mathrm{app}}\beta(1-\alpha) - k_{\mathrm{av}}\alpha < 0
 
 ## 文献
 
+Ache, J. M., Polsky, J., Alghailani, S., et al. (2019). Neural basis for looming size and velocity encoding in the Drosophila giant fiber escape pathway. Current Biology, 29(6), 1073–1081.e4. https://doi.org/10.1016/j.cub.2019.01.079
+
 Aso, Y., Sitaraman, D., Ichinose, T., et al. (2014). Mushroom body output neurons encode valence and guide memory-based action selection in Drosophila. eLife, 3, e04580. https://doi.org/10.7554/eLife.04580
+
+Bidaye, S. S., Machacek, C., Wu, Y., and Dickson, B. J. (2014). Neuronal control of Drosophila walking direction. Science, 344(6179), 97–101. https://doi.org/10.1126/science.1249964
 
 Berry, J. A., Cervantes-Sandoval, I., Nicholas, E. P., and Davis, R. L. (2012). Dopamine is required for learning and forgetting in Drosophila. Neuron, 74(3), 530–542. https://doi.org/10.1016/j.neuron.2012.04.007
 
-Burke, C. J., Huetteroth, W., Owald, D., et al. (2012). Layered reward signalling through octopamine and dopamine in Drosophila. Nature, 492(7429), 433–437.
+Burke, C. J., Huetteroth, W., Klapoetke, N. C., Nern, A., Peek, M. Y., et al. (2017). Ultra-selective looming detection from radial motion opponency. Nature, 551(7679), 237–241. https://doi.org/10.1038/nature24626
+
+Owald, D., et al. (2012). Layered reward signalling through octopamine and dopamine in Drosophila. Nature, 492(7429), 433–437. https://doi.org/10.1038/nature11614
 
 Huetteroth, W., Perisse, E., Lin, S., Klappenbach, M., Burke, C., and Waddell, S. (2015). Sweet taste and nutrient value subdivide rewarding dopaminergic neurons in Drosophila. Current Biology, 25(6), 751–758. https://doi.org/10.1016/j.cub.2015.01.036
 
@@ -696,7 +706,7 @@ Ichinose, T., Aso, Y., Yamagata, N., Abe, A., Rubin, G. M., and Tanimoto, H. (20
 
 Owald, D. and Waddell, S. (2015). Olfactory learning skews mushroom body output pathways to steer behavioral choice in Drosophila. Current Opinion in Neurobiology, 35, 178–184. https://doi.org/10.1016/j.conb.2015.10.002
 
-Plaçais, P.-Y., Trannoy, S., Isabel, G., et al. (2012). Slow oscillations in two pairs of dopaminergic neurons gate long-term memory formation in Drosophila. Nature Neuroscience, 15(4), 592–599.
+Plaçais, P.-Y., Trannoy, S., Isabel, G., et al. (2012). Slow oscillations in two pairs of dopaminergic neurons gate long-term memory formation in Drosophila. Nature Neuroscience, 15(4), 592–599. https://doi.org/10.1038/nn.3055
 
 ## 付録 記号表
 
