@@ -56,7 +56,7 @@ from schedule import Next
 from trace import trace_line, trace_mark
 from train_ui import TrainUI
 
-_DARK = np.zeros(10, np.float32)
+_DARK = np.zeros(9, np.float32)
 
 
 def _mbon_triple(brain, pn) -> tuple[float, float, float]:

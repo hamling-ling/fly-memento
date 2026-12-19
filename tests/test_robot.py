@@ -185,7 +185,7 @@ def test_noise_fractions_do_not_reach_the_brain_or_the_wheels():
 
 
 def test_no_target_holds_the_wheels():
-    dark = np.zeros(10, np.float32)
+    dark = np.zeros(9, np.float32)
     held = wheel_speeds(dark, dark, 0.0, 0.0, bias=0.0)
     assert held == (0.0, 0.0)
     # The arena cruise is 0.35 * 0.06 m/s. On the STS3032 map that is 456
@@ -268,7 +268,7 @@ def test_speed_scale_keeps_idle_and_scales_approach_and_avoid():
     assert _robot(0.0, 0.0, "avoid") == (0.0, 0.0)
     assert wheel_pulses(*_robot(0.0, 0.0, "none")) == (0, 0)
 
-    dark = np.zeros(10, np.float32)
+    dark = np.zeros(9, np.float32)
     held = wheel_speeds(dark, dark, 0.0, 0.0, bias=0.0)
     assert held == (0.0, 0.0)
     assert _robot(*held, "none") == (0.0, 0.0)
@@ -485,7 +485,7 @@ def test_approach_and_idle_are_unchanged_without_the_held_spin(monkeypatch):
     assert forward[2] == "approach"
     assert (forward[0], forward[1]) == _robot(step_l, step_r, "approach")
 
-    dark = np.zeros(10, np.float32)
+    dark = np.zeros(9, np.float32)
     idle = SimpleNamespace(avoid_left=0.0, avoid_right=0.0, wheel_left=0.0, wheel_right=0.0)
     assert wheel_command(dark, dark, idle, 0.0) == (0.0, 0.0, "none")
 
