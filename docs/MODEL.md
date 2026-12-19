@@ -481,8 +481,10 @@ $`N_{\mathrm{rev}}`$ は1回転あたりの steps、$`d_w`$ は車輪径、$`q_{
 2.5 の痕跡の式から、保持期（$`t \ge t_{\mathrm{win}}`$ かつ $`t \ge t_{\mathrm{erase}}`$）では $`W_c = 0`$、$`E_c = 0`$ となる。$`t_{\mathrm{win}}`$ と $`t_{\mathrm{erase}}`$ は窓と消去が閉じる時刻で、窓の長さ $`T_{\mathrm{win}}`$ と消去の長さ $`T_{\mathrm{erase}}`$（付録では 10 分と 15 分）とは別である。さらに $`S_c`$ は時定数 $`1/k_S = 60`$ 分で減衰するため、$`t \gg 1`$ 時間では $`S_c \approx 0`$、$`C_c \approx 0`$ と近似できる。したがって ARM と LTM はそれぞれ単一の指数減衰に近似される。
 
 ```math
-\dot A_c \approx -k_{Ad} A_c \implies A_c(t) \approx A_0 e^{-k_{Ad} t}, \qquad
-\dot L_c \approx -k_{Ld} L_c \implies L_c(t) \approx L_0 e^{-k_{Ld} t}
+\begin{aligned}
+  \dot A_c \approx& -k_{Ad} A_c \implies A_c(t) \approx A_0 e^{-k_{Ad} t} \\
+  \dot L_c \approx& -k_{Ld} L_c \implies L_c(t) \approx L_0 e^{-k_{Ld} t}
+\end{aligned}
 ```
 
 付録の率は分あたりである。$`k_{Ad}=\frac{1}{48\cdot 60}`$ なので時定数は 48 時間、$`k_{Ld}=\frac{1}{7\cdot 24\cdot 60}`$ なので時定数は $`7\cdot 24=168`$ 時間である。以下の $`t`$ はこの時間で書く。
@@ -521,8 +523,10 @@ t^* = 67.2\ln(1.992/1.125) \approx 38\ \mathrm{h}
 試行後の窓（$`T_{\mathrm{win}} = 10`$ 分）のあいだは $`k_{Ld} T_{\mathrm{win}} = \frac{10}{7\cdot 24\cdot 60} \approx 10^{-3} \ll 1`$ なので、$`\dot L_c = k_L S_c \frac{Z}{Z+\theta_z} - k_{Ld} L_c`$ の第 2 項を無視して積分できる。$`S_c`$ の変化（時定数 $`1/k_S = 60`$ 分）が振動子より遅いとして、窓のあいだの平均 $`\bar S_c`$ を外に出すと、1 試行あたりの書き込み量は
 
 ```math
-\Delta L_c \approx \int_0^{T_{\mathrm{win}}} k_L S_c(t)\,\frac{Z(t)}{Z(t)+\theta_z}\,dt
-\approx k_L T_{\mathrm{win}}\left\langle\frac{Z}{Z+\theta_z}\right\rangle \bar S_c
+\begin{aligned}
+\Delta L_c \approx& \int_0^{T_{\mathrm{win}}} k_L S_c(t)\,\frac{Z(t)}{Z(t)+\theta_z}\,dt \\
+\approx& k_L T_{\mathrm{win}}\left\langle\frac{Z}{Z+\theta_z}\right\rangle \bar S_c
+\end{aligned}
 ```
 
 となる。$`k_L T_{\mathrm{win}} = \frac{1}{5}\cdot 10 = 2`$ である。直前の休息がゲート（10 分）を超えて窓が開くこと、$`S_c`$ が残っていること、一致信号 $`Z`$ が大きいことの積が LTM を決める。
@@ -546,9 +550,11 @@ C_c = \frac{k_A S_c}{\big(1+\frac{z}{\theta_z}\big)\big(1+\frac{\bar L_c}{\theta
 2.4 の単一細胞の式（$`u_{\mathrm{ext}}=0`$、$`\varepsilon=0`$）は
 
 ```math
-\dot D = \frac{-D + \sigma(u)}{\tau}, \qquad
-\dot a = \frac{-a + D}{\tau_a}, \qquad
-u = 1 - b_\varphi\varphi + g_s(D-1) - g_a(a-1)
+\begin{aligned}
+  \dot D =& \frac{-D + \sigma(u)}{\tau} \\
+  \dot a =& \frac{-a + D}{\tau_a} \\
+  u =& 1 - b_\varphi\varphi + g_s(D-1) - g_a(a-1) \\
+\end{aligned}
 ```
 
 である。固定点 $`(D^*, a^*)`$ では $`\dot a = 0`$ より $`a^* = D^*`$、$`\dot D = 0`$ より $`D^* = \sigma(u^*)`$ が成り立つ。摂動 $`D = D^* + \delta D`$、$`a = a^* + \delta a`$ を入れて $`\sigma(u) \approx \sigma(u^*) + \sigma'(u^*)(g_s\delta D - g_a\delta a)`$ と 1 次展開すると、線形化のヤコビアンは
@@ -563,8 +569,10 @@ J = \begin{pmatrix}
 となる。トレースと行列式は
 
 ```math
-\mathrm{tr}(J) = \frac{g_s\sigma'(u^*) - 1}{\tau} - \frac{1}{\tau_a}, \qquad
-\det(J) = \frac{1 + (g_a - g_s)\sigma'(u^*)}{\tau\,\tau_a}
+\begin{aligned}
+  \mathrm{tr}(J) =& \frac{g_s\sigma'(u^*) - 1}{\tau} - \frac{1}{\tau_a} \\
+  \det(J) =& \frac{1 + (g_a - g_s)\sigma'(u^*)}{\tau\,\tau_a}
+\end{aligned}
 ```
 
 である。無疲労（$`\varphi = 0`$）では、2.4 の $`\sigma(1) = 1`$ と $`\sigma'(1) = 1`$ より $`(D^*, a^*) = (1, 1)`$ が厳密な固定点になる。4 つの振動子セットでは $`1 + g_a - g_s`$ が、セット 0 から 3 の順に 0.8、1.2、0.8、0.4 で、いずれも正である。したがって $`\det(J) > 0`$ であり、固定点が不安定化して振動が起きる条件は $`\mathrm{tr}(J) > 0`$、すなわち
