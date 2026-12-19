@@ -692,17 +692,17 @@ Ache, J. M., Polsky, J., Alghailani, S., et al. (2019). Neural basis for looming
 
 Aso, Y., Sitaraman, D., Ichinose, T., et al. (2014). Mushroom body output neurons encode valence and guide memory-based action selection in Drosophila. eLife, 3, e04580. https://doi.org/10.7554/eLife.04580
 
-Bidaye, S. S., Machacek, C., Wu, Y., and Dickson, B. J. (2014). Neuronal control of Drosophila walking direction. Science, 344(6179), 97–101. https://doi.org/10.1126/science.1249964
-
 Berry, J. A., Cervantes-Sandoval, I., Nicholas, E. P., and Davis, R. L. (2012). Dopamine is required for learning and forgetting in Drosophila. Neuron, 74(3), 530–542. https://doi.org/10.1016/j.neuron.2012.04.007
 
-Burke, C. J., Huetteroth, W., Klapoetke, N. C., Nern, A., Peek, M. Y., et al. (2017). Ultra-selective looming detection from radial motion opponency. Nature, 551(7679), 237–241. https://doi.org/10.1038/nature24626
+Bidaye, S. S., Machacek, C., Wu, Y., and Dickson, B. J. (2014). Neuronal control of Drosophila walking direction. Science, 344(6179), 97–101. https://doi.org/10.1126/science.1249964
 
-Owald, D., et al. (2012). Layered reward signalling through octopamine and dopamine in Drosophila. Nature, 492(7429), 433–437. https://doi.org/10.1038/nature11614
+Burke, C. J., Huetteroth, W., Owald, D., et al. (2012). Layered reward signalling through octopamine and dopamine in Drosophila. Nature, 492(7429), 433–437. https://doi.org/10.1038/nature11614
 
 Huetteroth, W., Perisse, E., Lin, S., Klappenbach, M., Burke, C., and Waddell, S. (2015). Sweet taste and nutrient value subdivide rewarding dopaminergic neurons in Drosophila. Current Biology, 25(6), 751–758. https://doi.org/10.1016/j.cub.2015.01.036
 
 Ichinose, T., Aso, Y., Yamagata, N., Abe, A., Rubin, G. M., and Tanimoto, H. (2015). Reward signal in a recurrent circuit drives appetitive long-term memory formation. eLife, 4, e10719. https://doi.org/10.7554/eLife.10719
+
+Klapoetke, N. C., Nern, A., Peek, M. Y., et al. (2017). Ultra-selective looming detection from radial motion opponency. Nature, 551(7679), 237–241. https://doi.org/10.1038/nature24626
 
 Owald, D. and Waddell, S. (2015). Olfactory learning skews mushroom body output pathways to steer behavioral choice in Drosophila. Current Opinion in Neurobiology, 35, 178–184. https://doi.org/10.1016/j.conb.2015.10.002
 
