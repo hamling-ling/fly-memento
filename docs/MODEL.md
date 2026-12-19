@@ -2,7 +2,7 @@
 
 このロボットは、ショウジョウバエのキノコ体で知られる連合学習を、縮約した数理モデルで再現するものである。色と罰・報酬を結びつけ、記憶の階層と分散学習の効果まで含めて、行動がどう変わるかを計算する。
 
-この文書は、そのモデルを式で述べたものである。1章で全体像を示し、2章で脳のモデルを、3章で時間の扱いを、4章で行動と運動を述べる。5章は計算量、6章は文献との対応、7章は結果、8章は考察、9章はアリーナである。記号と具体的な数値は、付録の記号表にまとめる。手順は PROCEDURE.md で述べる。
+この文書は、そのモデルを式で述べたものである。1章で全体像を示し、2章で脳のモデルを、3章で時間の扱いを、4章で行動と運動を述べる。5章は計算量、6章は文献との対応、7章は結果、8章は考察、9章は結論である。アリーナは付録A、記号と具体的な数値は付録Bの記号表にまとめる。手順は PROCEDURE.md で述べる。
 
 記憶の時定数は測定値ではなく仮定である。文献に対応する部分と、ロボット側の仮定は、本文中で分けて記述している。
 
@@ -655,7 +655,43 @@ k_{\mathrm{app}}\beta(1-\alpha) - k_{\mathrm{av}}\alpha < 0
 - **行動出力と反射の位置づけ。** 回避を接近の負の鏡像で揃えた車輪則（4.1）や、迫り反射を罰の信号へつなぐ構成（4.4）は、自律して学ぶための工学的な統合である。4.4 の LPLC2 から GF、および MDN の後退歩行は類推であり、ハエの運動回路や GF 経路をそのまま写したものではない。
 - **アリーナと実機の差。** 7章の保持 PI は、付録の前進バイアス $`b_w=0.35`$ と理想化した視野のアリーナでの結果である。照明の変動、色相の範囲、実機の探索バイアス 0、迫り反射を含む実機の定量とは条件が異なる。消去学習、逆転学習、および $`n_{\mathrm{KC}}`$ を変えたときの感度は、ここには入っていない。
 
-## 9. アリーナ
+## 9. 結論
+
+本研究では、キノコ体における連合学習を定式化し、分散学習と集中学習で記憶保持の推移が分岐する数理モデルを構築した。本モデルにおいて、色への感受はケニヨン細胞（KC）のまばらな活動として現れ、嫌悪（罰）学習に基づく記憶は S、ARM、LTM の3つの痕跡に分かれる。分散学習条件下でのみ長期記憶（LTM）が形成される機構は、ドーパミン細胞の振動と、試行間休息長に応じた時間窓の開閉によって説明される。また、報酬学習に基づく接近行動は、嫌悪経路と並列な経路を通じて形成される。
+
+シミュレーション結果の核心は、記憶保持曲線の逆転現象である。集中学習によって形成された記憶は訓練直後に強い応答を示す一方、分散学習による記憶は日単位の長期にわたって維持される。この保持逆転が生じる時刻は、ARM と LTM の減衰時定数の差に基づく近似式から導出可能である。したがって、分散学習と集中学習の差異は試行数や罰の回数ではなく、休息間隔の長さと振動子の状態によって規定されることが示唆された。
+
+今後の展開として、本モデルの構造は内部状態の統合と感覚・空間ナビゲーションの2方向へ自然に拡張が考えられる。ショウジョウバエでは、空腹が MP1・MV1 ドーパミン細胞の活動を抑えることで、代謝コストの高い嫌悪 LTM の形成を止めて ARM へ切り替える（Plaçais and Preat 2013）と同時に、報酬記憶の行動表出を解禁することが知られている（Krashes et al. 2009、Perisse et al. 2016）。本モデルにはすでに MP1・MV1 振動子と PAM 報酬経路が組み込まれているため、空腹に相当する内部状態を振動子への入力と接近出力のゲートとして接続すれば、資源制約に応じた記憶の節約と探索行動の切り替えを同じ枠組みで扱える。さらに、PN から KC へのまばらな符号化は色以外の多感覚入力へもそのまま拡張でき、キノコ体から得られる価値信号を中心複合体の方向表現や経路統合と結びつければ、視界外にある報酬や危険の位置を保持して移動する空間ナビゲーションへの応用も視野に入る。
+
+## 文献
+
+Ache, J. M., Polsky, J., Alghailani, S., et al. (2019). Neural basis for looming size and velocity encoding in the Drosophila giant fiber escape pathway. Current Biology, 29(6), 1073–1081.e4. https://doi.org/10.1016/j.cub.2019.01.079
+
+Aso, Y., Sitaraman, D., Ichinose, T., et al. (2014). Mushroom body output neurons encode valence and guide memory-based action selection in Drosophila. eLife, 3, e04580. https://doi.org/10.7554/eLife.04580
+
+Berry, J. A., Cervantes-Sandoval, I., Nicholas, E. P., and Davis, R. L. (2012). Dopamine is required for learning and forgetting in Drosophila. Neuron, 74(3), 530–542. https://doi.org/10.1016/j.neuron.2012.04.007
+
+Bidaye, S. S., Machacek, C., Wu, Y., and Dickson, B. J. (2014). Neuronal control of Drosophila walking direction. Science, 344(6179), 97–101. https://doi.org/10.1126/science.1249964
+
+Burke, C. J., Huetteroth, W., Owald, D., et al. (2012). Layered reward signalling through octopamine and dopamine in Drosophila. Nature, 492(7429), 433–437. https://doi.org/10.1038/nature11614
+
+Huetteroth, W., Perisse, E., Lin, S., Klappenbach, M., Burke, C., and Waddell, S. (2015). Sweet taste and nutrient value subdivide rewarding dopaminergic neurons in Drosophila. Current Biology, 25(6), 751–758. https://doi.org/10.1016/j.cub.2015.01.036
+
+Ichinose, T., Aso, Y., Yamagata, N., Abe, A., Rubin, G. M., and Tanimoto, H. (2015). Reward signal in a recurrent circuit drives appetitive long-term memory formation. eLife, 4, e10719. https://doi.org/10.7554/eLife.10719
+
+Krashes, M. J., DasGupta, S., Vreede, A., White, B., Armstrong, J. D., and Waddell, S. (2009). A neural circuit mechanism integrating motivational state with memory expression in Drosophila. Cell, 139(2), 416–427. https://doi.org/10.1016/j.cell.2009.09.021
+
+Klapoetke, N. C., Nern, A., Peek, M. Y., et al. (2017). Ultra-selective looming detection from radial motion opponency. Nature, 551(7679), 237–241. https://doi.org/10.1038/nature24626
+
+Owald, D. and Waddell, S. (2015). Olfactory learning skews mushroom body output pathways to steer behavioral choice in Drosophila. Current Opinion in Neurobiology, 35, 178–184. https://doi.org/10.1016/j.conb.2015.10.002
+
+Perisse, E., Owald, D., Barnstedt, O., Talbot, C. B., Huetteroth, W., and Waddell, S. (2016). Aversive learning and appetitive motivation toggle feed-forward inhibition in the Drosophila mushroom body. Neuron, 90(5), 1086–1099. https://doi.org/10.1016/j.neuron.2016.04.034
+
+Plaçais, P.-Y., and Preat, T. (2013). To favor survival under food shortage, the brain disables costly memory. Science, 339(6118), 440–442. https://doi.org/10.1126/science.1226018
+
+Plaçais, P.-Y., Trannoy, S., Isabel, G., et al. (2012). Slow oscillations in two pairs of dopaminergic neurons gate long-term memory formation in Drosophila. Nature Neuroscience, 15(4), 592–599. https://doi.org/10.1038/nn.3055
+
+## 付録A アリーナ
 
 アリーナは、実機の代わりに計算の中でロボットを走らせる場である。1 m四方の平面で、同じ脳を走らせる。色の提示はランプ（光源）で行い、罰にする色のランプの前にはバーがある。バーに接触すると罰の要求になる。接触による要求にも不応期がかかる。
 
@@ -686,29 +722,7 @@ k_{\mathrm{app}}\beta(1-\alpha) - k_{\mathrm{av}}\alpha < 0
 である。$`n_{+}`$ は罰にした色を選んだ回数、$`n_{-}`$ はもう一方を選んだ回数で、正が罰にした色を避けることを表す。無選択は分母に入らない。
 
 
-## 文献
-
-Ache, J. M., Polsky, J., Alghailani, S., et al. (2019). Neural basis for looming size and velocity encoding in the Drosophila giant fiber escape pathway. Current Biology, 29(6), 1073–1081.e4. https://doi.org/10.1016/j.cub.2019.01.079
-
-Aso, Y., Sitaraman, D., Ichinose, T., et al. (2014). Mushroom body output neurons encode valence and guide memory-based action selection in Drosophila. eLife, 3, e04580. https://doi.org/10.7554/eLife.04580
-
-Berry, J. A., Cervantes-Sandoval, I., Nicholas, E. P., and Davis, R. L. (2012). Dopamine is required for learning and forgetting in Drosophila. Neuron, 74(3), 530–542. https://doi.org/10.1016/j.neuron.2012.04.007
-
-Bidaye, S. S., Machacek, C., Wu, Y., and Dickson, B. J. (2014). Neuronal control of Drosophila walking direction. Science, 344(6179), 97–101. https://doi.org/10.1126/science.1249964
-
-Burke, C. J., Huetteroth, W., Owald, D., et al. (2012). Layered reward signalling through octopamine and dopamine in Drosophila. Nature, 492(7429), 433–437. https://doi.org/10.1038/nature11614
-
-Huetteroth, W., Perisse, E., Lin, S., Klappenbach, M., Burke, C., and Waddell, S. (2015). Sweet taste and nutrient value subdivide rewarding dopaminergic neurons in Drosophila. Current Biology, 25(6), 751–758. https://doi.org/10.1016/j.cub.2015.01.036
-
-Ichinose, T., Aso, Y., Yamagata, N., Abe, A., Rubin, G. M., and Tanimoto, H. (2015). Reward signal in a recurrent circuit drives appetitive long-term memory formation. eLife, 4, e10719. https://doi.org/10.7554/eLife.10719
-
-Klapoetke, N. C., Nern, A., Peek, M. Y., et al. (2017). Ultra-selective looming detection from radial motion opponency. Nature, 551(7679), 237–241. https://doi.org/10.1038/nature24626
-
-Owald, D. and Waddell, S. (2015). Olfactory learning skews mushroom body output pathways to steer behavioral choice in Drosophila. Current Opinion in Neurobiology, 35, 178–184. https://doi.org/10.1016/j.conb.2015.10.002
-
-Plaçais, P.-Y., Trannoy, S., Isabel, G., et al. (2012). Slow oscillations in two pairs of dopaminergic neurons gate long-term memory formation in Drosophila. Nature Neuroscience, 15(4), 592–599. https://doi.org/10.1038/nn.3055
-
-## 付録 記号表
+## 付録B 記号表
 
 本文と式で使う記号と、その具体的な値を示す。
 
