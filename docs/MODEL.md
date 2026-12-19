@@ -248,7 +248,7 @@ $`y`$ はその眼の回避の強さで、大きいほどその眼の側を避�
 
 報酬を受けた色には近づくようになる。この節では、罰とは並列の報酬経路が接近信号を作る仕組みを述べる。報酬は1回だけでも長期の記憶を残し、休息を開ける必要はない。罰の経路は2.3から2.5のままである。報酬はそれと並列で、同じ KC と、同じ適格痕跡 $`e`$ を使う。文献との対応は5章で述べる。
 
-α1 区画では報酬が来た瞬間に長期記憶を書く窓が開き。MP1/MV1 を用いた罰則の記憶の様な休息や疲労 $`\varphi`$ は使わない。
+α1 区画では、報酬が来た瞬間に長期記憶を書く窓が開く。MP1/MV1 を用いる罰の記憶のような、休息の条件や疲労 $`\varphi`$ は使わない。
 
 報酬側の不応期の外なら、全 KC に
 
@@ -656,9 +656,9 @@ Huetteroth, W., Perisse, E., Lin, S., Klappenbach, M., Burke, C., and Waddell, S
 
 Ichinose, T., Aso, Y., Yamagata, N., Abe, A., Rubin, G. M., and Tanimoto, H. (2015). Reward signal in a recurrent circuit drives appetitive long-term memory formation. eLife, 4, e10719. https://doi.org/10.7554/eLife.10719
 
-Krashes, M. J., DasGupta, S., Vreede, A., White, B., Armstrong, J. D., and Waddell, S. (2009). A neural circuit mechanism integrating motivational state with memory expression in Drosophila. Cell, 139(2), 416–427. https://doi.org/10.1016/j.cell.2009.09.021
-
 Klapoetke, N. C., Nern, A., Peek, M. Y., et al. (2017). Ultra-selective looming detection from radial motion opponency. Nature, 551(7679), 237–241. https://doi.org/10.1038/nature24626
+
+Krashes, M. J., DasGupta, S., Vreede, A., White, B., Armstrong, J. D., and Waddell, S. (2009). A neural circuit mechanism integrating motivational state with memory expression in Drosophila. Cell, 139(2), 416–427. https://doi.org/10.1016/j.cell.2009.09.021
 
 Owald, D. and Waddell, S. (2015). Olfactory learning skews mushroom body output pathways to steer behavioral choice in Drosophila. Current Opinion in Neurobiology, 35, 178–184. https://doi.org/10.1016/j.conb.2015.10.002
 
