@@ -645,9 +645,9 @@ Huetteroth, W., Perisse, E., Lin, S., Klappenbach, M., Burke, C., and Waddell, S
 
 Ichinose, T., Aso, Y., Yamagata, N., Abe, A., Rubin, G. M., and Tanimoto, H. (2015). Reward signal in a recurrent circuit drives appetitive long-term memory formation. eLife, 4, e10719. https://doi.org/10.7554/eLife.10719
 
-Krashes, M. J., DasGupta, S., Vreede, A., White, B., Armstrong, J. D., and Waddell, S. (2009). A neural circuit mechanism integrating motivational state with memory expression in Drosophila. Cell, 139(2), 416–427. https://doi.org/10.1016/j.cell.2009.09.021
-
 Klapoetke, N. C., Nern, A., Peek, M. Y., et al. (2017). Ultra-selective looming detection from radial motion opponency. Nature, 551(7679), 237–241. https://doi.org/10.1038/nature24626
+
+Krashes, M. J., DasGupta, S., Vreede, A., White, B., Armstrong, J. D., and Waddell, S. (2009). A neural circuit mechanism integrating motivational state with memory expression in Drosophila. Cell, 139(2), 416–427. https://doi.org/10.1016/j.cell.2009.09.021
 
 Owald, D. and Waddell, S. (2015). Olfactory learning skews mushroom body output pathways to steer behavioral choice in Drosophila. Current Opinion in Neurobiology, 35, 178–184. https://doi.org/10.1016/j.conb.2015.10.002
 
