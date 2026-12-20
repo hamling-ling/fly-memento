@@ -39,6 +39,10 @@ class Molecular:
         self.alpha_r = C.ALPHA_R
         self.tau_tag = C.TAU_TAG_MIN
         self.consume_tag = False
+        # Previous PR #20 drive stays available for the identical comparison.
+        self.placais_gate = False
+        self.interval_oscillation = True
+        self.sigma = 0.0
 
     def depression(self) -> np.ndarray:
         d = 1.0 - (1.0 - C.DELTA_S * self.S) * (1.0 - C.DELTA_A * self.A) * (
@@ -54,6 +58,7 @@ class Molecular:
         dan_pam: float,
         coincidence: float,
         ongoing_dan: float = 0.0,
+        quiet: bool = False,
     ) -> None:
         if dt <= 0.0:
             return
@@ -123,7 +128,16 @@ class Molecular:
             chi = 1.0 / (1.0 + (self.r_bar / C.THETA_CHI) ** C.P_CHI)
         else:
             chi = C.CHI_FIXED
-        u = chi * self.w * _sat(self.z, C.THETA_Z)
+        if self.placais_gate:
+            # Quiet means the brain currently receives no sensory drive.
+            # That is a sensory input, not a rest-length or trial label.
+            quiet_f = 1.0 if quiet else 0.0
+            osc = _sat(self.z, C.THETA_Z) if self.interval_oscillation else 0.0
+            # Reward keeps its own PAM drive, which Plaçais did not test.
+            pam_drive = _sat(float(dan_pam), 0.20)
+            u = self.w * max(quiet_f * osc, pam_drive)
+        else:
+            u = chi * self.w * _sat(self.z, C.THETA_Z)
         self.X += dt / C.TAU_X_MIN * (-self.X + u)
         self.R += dt / C.TAU_R_MIN * (-self.R + self.alpha_r * u)
         drive_x = np.maximum(self.X - C.THETA_X, 0.0)

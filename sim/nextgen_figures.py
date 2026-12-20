@@ -65,6 +65,28 @@ def main():
     fig.savefig(ROOT / "wiring_controls.png", dpi=140)
     plt.close(fig)
 
+    fig, ax = plt.subplots(figsize=(6.6, 3.5))
+    base = metrics.get("baseline_pr20", [])
+    labels = ["種0", "種1", "種2"]
+    x = np.arange(3)
+    def pick(rows, protocol, seed):
+        for row in rows:
+            if row["protocol"] == protocol and row["seed"] == seed:
+                return row["LTM_late"]
+        return 0.0
+    ax.plot(x, [pick(base, "spaced", s) for s in range(3)], marker="o", label="変更前・分散", color="#1f4e79")
+    ax.plot(x, [pick(base, "massed", s) for s in range(3)], marker="o", label="変更前・集中", color="#c47b2b")
+    ax.plot(x, [pick(main_rows, "spaced", s) for s in range(3)], marker="s", label="候補・分散", color="#1f4e79", ls="--")
+    ax.plot(x, [pick(main_rows, "massed", s) for s in range(3)], marker="s", label="候補・集中", color="#c47b2b", ls="--")
+    ax.axhline(0.25, color="gray", ls=":", lw=0.8)
+    ax.set_xticks(x, labels)
+    ax.set_ylabel("24時間の長期成分")
+    ax.set_title("分散と集中の長期成分")
+    ax.legend(frameon=False, fontsize=8)
+    fig.tight_layout()
+    fig.savefig(ROOT / "spaced_massed_candidate.png", dpi=140)
+    plt.close(fig)
+
     fig, axes = plt.subplots(1, 2, figsize=(8.4, 3.4))
     for key, label, color in (
         ("curve_spaced", "分散", "#1f4e79"),

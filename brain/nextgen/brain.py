@@ -29,6 +29,8 @@ class NextBrain:
         protein_synthesis: bool = True,
         tau_tag: float = C.TAU_TAG_MIN,
         kc_representation: str = "membrane",
+        placais_gate: bool = True,
+        interval_oscillation: bool = True,
     ):
         self.seed = int(seed)
         self.compression = float(compression)
@@ -49,6 +51,9 @@ class NextBrain:
         self.mol.chi_mode = chi_mode
         self.mol.protein_synthesis = bool(protein_synthesis)
         self.mol.tau_tag = float(tau_tag)
+        self.mol.placais_gate = bool(placais_gate)
+        self.mol.interval_oscillation = bool(interval_oscillation)
+        self.placais_gate = bool(placais_gate)
 
         osc = OSC_SETS[int(seed) % len(OSC_SETS)]
         self.norm = NORMS[int(seed) % len(NORMS)]
@@ -120,12 +125,26 @@ class NextBrain:
         rect = np.maximum(np.asarray(dopamine, np.float64) - 1.0, 0.0)
         ongoing = float((rect[0] / self.norm["A101"] + rect[1] / self.norm["A103"]) * 0.5)
         coincidence = float(rect[0] * rect[1] / self.norm["COI"])
-        # phi lowers the oscillator, Plaçais direction, imposed as a slow state.
-        self.dan.off = -C.B_PHI * float(self.phi_mean())
-        excess = np.maximum(rect / np.array([self.norm["A101"], self.norm["A103"]]) - 1.0, 0.0)
-        self.mol.phi += dt / C.TAU_PHI_MIN * (
-            -self.mol.phi + C.ALPHA_PHI * excess * (1.0 - self.mol.phi)
-        )
+        # Shock-evoked dopamine raises a slow suppression state. Spontaneous
+        # oscillation itself does not. Recovery is continuous; the brain is
+        # not told that a rest has started.
+        if self.placais_gate:
+            if shock > 0.2:
+                self.mol.sigma += dt / C.TAU_SIGMA_RISE_MIN * (1.0 - self.mol.sigma)
+            else:
+                self.mol.sigma += dt / C.TAU_PHI_MIN * (-self.mol.sigma)
+            self.mol.sigma = float(min(1.0, max(0.0, self.mol.sigma)))
+            self.mol.phi[:] = self.mol.sigma
+            remain = C.OSC_FLOOR + (1.0 - C.OSC_FLOOR) * (1.0 - self.mol.sigma)
+            self.dan.off = -C.B_PHI * (1.0 - remain)
+            coincidence *= remain
+        else:
+            # PR #20 path: phi follows dopamine excess and recovers in 20 min.
+            self.dan.off = -C.B_PHI * float(self.phi_mean())
+            excess = np.maximum(rect / np.array([self.norm["A101"], self.norm["A103"]]) - 1.0, 0.0)
+            self.mol.phi += dt / 20.0 * (
+                -self.mol.phi + C.ALPHA_PHI * excess * (1.0 - self.mol.phi)
+            )
         self.pam *= float(np.exp(-dt / C.PAM_SUSTAIN_MIN))
         # Plasticity is gated by the US pulse. Ongoing oscillation forgets
         # and supplies coincidence, but does not by itself write a new colour.
@@ -143,7 +162,8 @@ class NextBrain:
         while remaining > 1e-12:
             step = dt if remaining > dt else remaining
             ppl1, pam, coincidence, ongoing = self._dan_levels(step)
-            self.mol.step(step, self.kc_rate, ppl1, pam, coincidence, ongoing)
+            quiet = self.brightness <= 0.0
+            self.mol.step(step, self.kc_rate, ppl1, pam, coincidence, ongoing, quiet=quiet)
             self.t_bio += step
             remaining -= step
 

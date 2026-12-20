@@ -58,7 +58,6 @@ TAU_TAG_MIN = 120.0
 # transcription after spaced training is observed over hours (Hirano et al.
 # 2016; Yin et al. 1994). The cascade below puts the protein peak a few
 # hours after training onset. Individual taus are assumptions on that scale.
-TAU_W_MIN = 20.0
 TAU_X_MIN = 30.0
 TAU_R_MIN = 60.0
 TAU_M_MIN = 45.0
@@ -69,12 +68,17 @@ TAU_P_MIN = 60.0
 # biological minutes. 10 min averages a few of those cycles. Assumption.
 TAU_Z_MIN = 10.0
 
-# Slow DAN adaptation used as the Plaçais-motivated phi. Recovery of about
-# one hour is an assumption; Plaçais did not measure this state.
-# Recovers over tens of minutes, the scale of the spaced interval.
-# Plaçais et al. 2012: oscillation is weaker after massed training and
-# stronger after spaced training. The recovery time itself was not measured.
-TAU_PHI_MIN = 20.0
+# Slow suppression of MP1/MV1 oscillation.
+# Rise: a punished minute is enough to load the state. Assumption.
+# Recovery: Plaçais et al. 2012 still saw weakened oscillation 30-45 min
+# after massed training, so recovery is slower than that window. 45 min
+# is an assumption on that scale, not a value fitted to the separation.
+TAU_SIGMA_RISE_MIN = 2.0
+TAU_PHI_MIN = 90.0
+# Supply eligibility after a cycle. Shorter than the 15 min spaced rest
+# would erase the ITI drive; 20 min lets one rest still see the trace.
+# Assumption.
+TAU_W_MIN = 20.0
 
 # Quiet-period average of KC population rate, used only when chi is enabled.
 TAU_RBAR_MIN = 2.0
@@ -131,6 +135,9 @@ PAM_PULSE = 2.4
 SHOCK_DRIVE = 1.5
 B_PHI = 0.80
 ALPHA_PHI = 1.20
+# Oscillation remaining when suppression is high. Massed flies in
+# Plaçais et al. 2012 were often non-oscillatory, not fully silent.
+OSC_FLOOR = 0.15
 # Supply gain. Set once so five spaced cycles drive CREB across threshold
 # while one cycle stays near it. Not retuned per protocol.
 K_W = 3.0
