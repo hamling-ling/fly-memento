@@ -10,6 +10,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
 import numpy as np
 from matplotlib import font_manager
 
@@ -40,17 +41,19 @@ def plot_retention():
     ax = axes[0]
     for name in ("spaced", "massed"):
         hours, mean, sd = _series(DATA["baseline_curves"][name], "alpha")
-        ax.plot(hours, mean, color=colors[name], label=labels[name])
-        ax.fill_between(hours, mean - sd, mean + sd, color=colors[name], alpha=0.18, linewidth=0)
+        days = hours / 24.0
+        ax.plot(days, mean, color=colors[name], label=labels[name])
+        ax.fill_between(days, mean - sd, mean + sd, color=colors[name], alpha=0.18, linewidth=0)
     # Pure decay is drawn from the measured 24 h means, after S has gone.
     # Readout: salience is 1 for this probe, and alpha stays at delta=0.8
     # while the punished-colour trace remains above 1.
     a24 = DATA["baseline_key_hours"]["massed"]["24.0"]["ARM"]["mean"]
     l24 = DATA["baseline_key_hours"]["spaced"]["24.0"]["LTM"]["mean"]
-    t = np.linspace(24.0, 72.0, 200)
-    ax.plot(t, np.minimum(DELTA, DELTA * a24 * np.exp(-(t - 24.0) / 48.0)), "--",
+    t = np.linspace(24.0, 30.0 * 24.0, 400)
+    days_decay = t / 24.0
+    ax.plot(days_decay, np.minimum(DELTA, DELTA * a24 * np.exp(-(t - 24.0) / 48.0)), "--",
             color=colors["massed"], label="集中・純減衰")
-    ax.plot(t, np.minimum(DELTA, DELTA * l24 * np.exp(-(t - 24.0) / 168.0)), "--",
+    ax.plot(days_decay, np.minimum(DELTA, DELTA * l24 * np.exp(-(t - 24.0) / 168.0)), "--",
             color=colors["spaced"], label="分散・純減衰")
     ax.set_ylabel("回避出力 α")
     ax.set_ylim(-0.02, 1.05)
@@ -63,13 +66,21 @@ def plot_retention():
         ("spaced", "LTM", "-"),
     ):
         hours, mean, sd = _series(DATA["baseline_curves"][name], key)
+        days = hours / 24.0
         label = "集中 ARM" if name == "massed" else "分散 LTM"
-        ax.plot(hours, mean, style, color=colors[name], label=label)
-        ax.fill_between(hours, np.maximum(0, mean - sd), mean + sd, color=colors[name], alpha=0.18, linewidth=0)
-    ax.plot(t, a24 * np.exp(-(t - 24.0) / 48.0), "--", color=colors["massed"], label="ARM 純減衰")
-    ax.plot(t, l24 * np.exp(-(t - 24.0) / 168.0), "--", color=colors["spaced"], label="LTM 純減衰")
+        ax.plot(days, mean, style, color=colors[name], label=label)
+        ax.fill_between(days, np.maximum(0, mean - sd), mean + sd, color=colors[name], alpha=0.18, linewidth=0)
+    ax.plot(days_decay, a24 * np.exp(-(t - 24.0) / 48.0), "--", color=colors["massed"], label="ARM 純減衰")
+    ax.plot(days_decay, l24 * np.exp(-(t - 24.0) / 168.0), "--", color=colors["spaced"], label="LTM 純減衰")
     ax.axhline(1.0, color="#888888", lw=0.8)
-    ax.set_xlabel("最終試行の終了からの時間（時間）")
+    # Same symlog as figure 2, with the axis in days so 30 days stays readable.
+    # linthresh = 1 day keeps time 0 on the axis and leaves the first day linear.
+    for ax in axes:
+        ax.set_xscale("symlog", linthresh=1.0)
+        ax.set_xlim(0, 30)
+        ax.set_xticks([0, 1, 2, 5, 10, 20, 30])
+        ax.xaxis.set_major_formatter(mticker.ScalarFormatter())
+    ax.set_xlabel("最終試行の終了からの時間（日）")
     ax.set_ylabel("痕跡")
     ax.legend(loc="upper right", fontsize=8)
     fig.tight_layout()

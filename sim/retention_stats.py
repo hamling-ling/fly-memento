@@ -27,7 +27,8 @@ SEEDS = list(range(20))
 COMPRESSION = float(DEFAULT_COMPRESSION)
 BIO_DT = 0.02
 HOURS = [0.0, 1.0, 3.0, 24.0, 36.0, 48.0, 72.0]
-CURVE_HOURS = np.linspace(0.0, 72.0, 145)
+# 0.5 h samples from the end of training through 30 days.
+CURVE_HOURS = np.linspace(0.0, 30.0 * 24.0, 1441)
 ITI_MINUTES = [2.0, 5.0, 8.0, 9.0, 9.5, 10.0, 10.5, 11.0, 12.0, 15.0, 20.0]
 OUT = Path(__file__).resolve().parents[1] / "docs" / "figures" / "retention_stats.json"
 
@@ -205,6 +206,37 @@ def summarize_endpoints(rows, hour_keys):
     return out
 
 
+def _curve_jobs():
+    jobs = []
+    for protocol, rest in (("spaced", PROTOCOL["rest_spaced"]), ("massed", PROTOCOL["rest_massed"])):
+        for seed in SEEDS:
+            jobs.append({"kind": "curve", "group": "baseline", "protocol": protocol, "seed": seed,
+                         "rest": rest, "eps": 0.1, "freeze_phi": False})
+    return jobs
+
+
+def _run_curves():
+    curves = {"spaced": [], "massed": []}
+    with ProcessPoolExecutor(max_workers=4) as pool:
+        for spec, result in pool.map(_job, _curve_jobs(), chunksize=1):
+            curves[spec["protocol"]].append(result)
+    return curves
+
+
+def write_curves_only():
+    """Replace the retention curves and leave the 72 h tables unchanged."""
+    payload = json.loads(OUT.read_text())
+    curves = _run_curves()
+    payload["baseline_curves"] = {name: summarize_curves(curves[name]) for name in curves}
+    payload["raw_curve_alpha"] = {
+        name: [[row["alpha"] for row in curve] for curve in curves[name]]
+        for name in curves
+    }
+    payload["curve_hours"] = [float(h) for h in CURVE_HOURS]
+    OUT.write_text(json.dumps(payload, indent=2))
+    print(f"wrote curves {OUT}")
+
+
 def main():
     jobs = []
     for protocol, rest in (("spaced", PROTOCOL["rest_spaced"]), ("massed", PROTOCOL["rest_massed"])):
@@ -281,4 +313,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 1 and sys.argv[1] == "--curves-only":
+        write_curves_only()
+    else:
+        main()
