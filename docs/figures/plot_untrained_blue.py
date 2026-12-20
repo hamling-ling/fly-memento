@@ -62,15 +62,19 @@ def main():
     ax.set_xlabel("赤と青の両方に応答する KC の数")
     ax.set_ylabel("青の回避出力 α")
     ax.legend(fontsize=8)
-    ax.set_title("時刻 0")
+    ax.set_title("共有KC数の未訓練色への応答の影響")
 
     ax = axes[1]
+    # Line colour follows the colour that was shown; line style separates
+    # spaced and massed training.
+    stimulus_colors = {"alpha_blue": "#1f5fbf", "alpha_red": "#d62728"}
+    protocol_styles = {"spaced": "-", "massed": "--"}
     for name in ("spaced", "massed"):
         days, mean, sd = _series(name, "alpha_blue")
-        ax.plot(days, mean, color=COLORS[name], label=f"{LABELS[name]}・青")
-        ax.fill_between(days, np.maximum(0.0, mean - sd), mean + sd, color=COLORS[name], alpha=0.18, linewidth=0)
+        ax.plot(days, mean, color=stimulus_colors["alpha_blue"], ls=protocol_styles[name], label=f"{LABELS[name]}・青")
+        ax.fill_between(days, np.maximum(0.0, mean - sd), mean + sd, color=stimulus_colors["alpha_blue"], alpha=0.15, linewidth=0)
         days, red, _sd = _series(name, "alpha_red")
-        ax.plot(days, red, color=COLORS[name], lw=0.9, ls=":", label=f"{LABELS[name]}・赤")
+        ax.plot(days, red, color=stimulus_colors["alpha_red"], lw=1.3, ls=protocol_styles[name], label=f"{LABELS[name]}・赤")
     ax.set_xscale("symlog", linthresh=1.0)
     ax.set_xlim(0, 30)
     ax.set_xticks([0, 1, 2, 5, 10, 20, 30])
@@ -79,7 +83,7 @@ def main():
     ax.set_xlabel("最終試行の終了からの時間（日）")
     ax.set_ylabel("回避出力 α")
     ax.legend(fontsize=7, loc="upper right")
-    ax.set_title("保持")
+    ax.set_title("訓練色と未訓練色への応答の時間変化")
 
     fig.tight_layout()
     fig.savefig(HERE / "untrained-blue-alpha.png", dpi=150)
