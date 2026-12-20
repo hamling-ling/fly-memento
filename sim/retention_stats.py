@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from brain.brain import Brain, make_brain
 from brain.coding import pn_code
-from brain.constants import DEFAULT_COMPRESSION, MEMORY, PROTOCOL
+from brain.constants import DEFAULT_COMPRESSION, MEMORY, N_COMPARTMENTS, PROTOCOL, SHOCK_DECAY
 from brain.sets import NORMS, OSC_SETS
 
 RED = pn_code([0.5], [0.0])
@@ -58,12 +58,54 @@ def _phase(brain, pn, minutes, punish, freeze_phi):
         _clamp_phi(brain, freeze_phi)
 
 
+def _idle_exact(brain, bio_minutes):
+    """Advance a parked brain by an exact biological duration.
+
+    ``Brain.idle`` rounds to 0.4 biological-minute blocks, so a commanded
+    rest of 5, 9, 9.5, 10.5, 11, or 15 minutes would not be that length.
+    This uses the same microstep as ``idle``, including a final partial block.
+    """
+    if bio_minutes <= 0.0:
+        return
+    dt = 0.02
+    sub = 20
+    comp = COMPRESSION
+    bio_block = dt * sub
+    robot_block = bio_block / comp
+    kenyon = np.zeros(brain.mb.n_kc, np.float32)
+    remaining = float(bio_minutes)
+    while remaining > 1e-12:
+        this_bio = bio_block if remaining >= bio_block - 1e-12 else remaining
+        this_robot = this_bio / comp
+        n_micro = sub if this_bio >= bio_block - 1e-12 else max(1, int(round(this_bio / dt)))
+        brain.dan.off = -0.5 * brain.mb.phi
+        acc_f = np.zeros(N_COMPARTMENTS, np.float64)
+        acc_z = 0.0
+        for _ in range(n_micro):
+            dopamine = brain.dan.step(dt, ext=brain.us_ext)
+            brain.us_ext = max(0.0, brain.us_ext - dt * SHOCK_DECAY)
+            forgetting, coincidence = brain.mb.signals(dopamine)
+            acc_f += forgetting
+            acc_z += coincidence
+        acc_f /= n_micro
+        acc_z /= n_micro
+        brain.mb.step_mem(
+            this_bio,
+            brain.bio_min,
+            acc_f.astype(np.float32),
+            acc_z,
+            kenyon=kenyon,
+            dt_robot=this_robot,
+            compression=comp,
+        )
+        brain.t += this_robot
+        remaining -= this_bio
+
+
 def _rest(brain, minutes, freeze_phi):
     if minutes <= 0.0:
         return
-    # idle() takes robot seconds. Biological minutes / compression = robot seconds
-    # only when compression is bio-min per robot-second, which is the definition of rho.
-    brain.idle(minutes / COMPRESSION)
+    _idle_exact(brain, minutes)
     _clamp_phi(brain, freeze_phi)
 
 
@@ -101,7 +143,7 @@ def _advance(brain, hours, freeze_phi):
     if hours <= 0.0:
         return
     # hours of biological time: 60 bio-min per hour, robot seconds = bio-min / rho
-    brain.idle((hours * 60.0) / COMPRESSION)
+    _idle_exact(brain, hours * 60.0)
     _clamp_phi(brain, freeze_phi)
 
 
