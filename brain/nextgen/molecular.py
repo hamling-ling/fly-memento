@@ -43,7 +43,6 @@ class Molecular:
         self.placais_gate = False
         self.interval_oscillation = True
         self.sigma = 0.0
-        self.reward_mark = np.zeros(n_kc, np.float32)
 
     def depression(self) -> np.ndarray:
         d = 1.0 - (1.0 - C.DELTA_S * self.S) * (1.0 - C.DELTA_A * self.A) * (
@@ -96,12 +95,14 @@ class Molecular:
                 - C.K_F * forget_dan * self.S[c]
             )
             rise = np.maximum(q - C.THETA_T, 0.0)
-            decay = self.T[c] / self.tau_tag
-            # While PAM remains elevated after a reward, the reward tag is
-            # held. Punishment tags still decay with tau_tag. Assumption.
-            if family == "PAM" and dan_pam > 0.2:
-                decay = 0.0
-            d_t = C.K_T * rise * (1.0 - self.T[c]) - decay
+            # Continuous maintenance. f_pam is 0 when dan_pam is 0, so the
+            # tag then decays only with tau_tag. No threshold switch.
+            f_pam = _sat(dan_pam, 0.20) if family == "PAM" else 0.0
+            d_t = (
+                C.K_T * rise * (1.0 - self.T[c])
+                - self.T[c] / self.tau_tag
+                + C.K_MAINT * f_pam * self.T[c] * (1.0 - self.T[c])
+            )
             if self.consume_tag:
                 d_t = d_t - 0.4 * self.T[c] * self.P
             self.T[c] += dt * d_t
@@ -131,9 +132,12 @@ class Molecular:
         # only through beta, and (1-w) stops massed cycles from stacking w
         # above the spaced trace.
         raw = beta @ self.q
-        if dan_pam > 0.2:
-            self.reward_mark = np.maximum(self.reward_mark, self.e)
-            raw = raw + C.BETA_PAM * self.reward_mark
+        # Sustained PAM dopamine keeps supply coupled to already potentiated
+        # PAM synapses. The term is continuous and vanishes with dan_pam.
+        pam_rows = self.dan_of_comp == "PAM"
+        if np.any(pam_rows):
+            local = np.maximum(self.T[pam_rows], self.S[pam_rows]).mean(axis=0)
+            raw = raw + C.K_PAM_FB * _sat(dan_pam, 0.20) * local
         w_drive = raw / (raw + C.THETA_W)
         self.w += dt / C.TAU_W_MIN * (-self.w + C.K_W * w_drive * (1.0 - self.w))
         np.clip(self.w, 0.0, 1.0, out=self.w)

@@ -133,6 +133,12 @@ DELTA_A = 0.75
 DELTA_L = 0.85
 BETA_PPL1 = 1.0
 BETA_PAM = 2.2  # reward drives supply more strongly; single-trial LTM
+# Continuous PAM maintenance of an already written reward tag.
+# Ichinose et al. 2015: sustained PAM activity supports single-trial
+# appetitive LTM. The gain is an assumption. When dan_pam returns to 0,
+# the maintenance term vanishes and the tag decays with tau_tag.
+K_MAINT = 0.08
+K_PAM_FB = 1.5
 # Reward PAM activity is held on the same few-hour scale as the protein rise,
 # so a single reward can still overlap the delayed supply. Assumption.
 PAM_SUSTAIN_MIN = 180.0

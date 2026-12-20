@@ -115,6 +115,11 @@ def reward_score(seed=0, hours=24.0):
     _hold(brain, hours)
     out["approach_red_late"] = _approach_index(brain, naive, C.CS_RED_HUE)
     out["LTM_pam_late"] = brain.readout(C.CS_RED_HUE)["LTM_pam"]
+    blocked = NextBrain(seed, protein_synthesis=False)
+    train_reward(blocked)
+    _hold(blocked, hours)
+    out["cxm_approach_red_late"] = _approach_index(blocked, naive, C.CS_RED_HUE)
+    out["cxm_LTM_pam_late"] = blocked.readout(C.CS_RED_HUE)["LTM_pam"]
     return out
 
 

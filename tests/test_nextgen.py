@@ -69,6 +69,37 @@ def test_spaced_training_writes_long_term_component():
     assert brain.readout(C.CS_BLUE_HUE)["LTM"] > 0.05
 
 
+def test_reward_tag_decays_after_pam_subsides_and_ltm_needs_protein():
+    naive = NextBrain(0, n_kc=512)
+    rewarded = NextBrain(0, n_kc=512)
+    blocked = NextBrain(0, n_kc=512, protein_synthesis=False)
+    train_reward(rewarded)
+    train_reward(blocked)
+    for brain in (rewarded, blocked):
+        brain.sense(None, 0.0)
+        waited = 0.0
+        while brain.pam > 0.05 and waited < 2000.0:
+            brain.advance(10.0)
+            waited += 10.0
+        assert brain.pam <= 0.05
+    pam_rows = rewarded.dan_of_comp == "PAM"
+    tag_before = float(rewarded.mol.T[pam_rows].max())
+    rewarded.advance(120.0)
+    tag_after = float(rewarded.mol.T[pam_rows].max())
+    assert tag_after < 0.5 * tag_before
+    blocked.advance(24.0 * 60.0)
+    rewarded.advance(24.0 * 60.0)
+    base = naive.readout(C.CS_RED_HUE)
+    intact = rewarded.readout(C.CS_RED_HUE)
+    gone = blocked.readout(C.CS_RED_HUE)
+    assert gone["LTM_pam"] < 0.02
+    assert intact["LTM_pam"] > 0.2
+    approach_blocked = (base["avoid_u"] - gone["avoid_u"]) / base["avoid_u"]
+    approach_intact = (base["avoid_u"] - intact["avoid_u"]) / base["avoid_u"]
+    assert approach_intact > 0.2
+    assert approach_blocked < 0.05
+
+
 def test_protein_block_removes_ltm_and_leaves_arm():
     intact = NextBrain(0, n_kc=512)
     blocked = NextBrain(0, n_kc=512, protein_synthesis=False)
