@@ -647,5 +647,6 @@
     "LTM": 0.5684487819671631,
     "tag": 3.687352506664965e-11,
     "protein": 2.5636807549744844e-05
-  }
+  },
+  "element_contributions": "docs/results/membrane_tag/element_contributions.json"
 }

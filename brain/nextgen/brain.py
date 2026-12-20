@@ -31,12 +31,13 @@ class NextBrain:
         kc_representation: str = "membrane",
         placais_gate: bool = False,
         interval_oscillation: bool = True,
+        shuffle_seed: int = 7,
     ):
         self.seed = int(seed)
         self.compression = float(compression)
         self.apl_on = bool(apl_on)
         self.kc_representation = kc_representation
-        self.net = build_network(n_kc=n_kc, seed=seed, shuffle=shuffle)
+        self.net = build_network(n_kc=n_kc, seed=seed, shuffle=shuffle, shuffle_seed=shuffle_seed)
         dan_of_comp = []
         for name in self.net["compartments"]:
             families = self.net["mbon_dan"][self.net["mbon_comp"] == self.net["compartments"].index(name)]

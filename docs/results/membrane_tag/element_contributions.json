@@ -1,0 +1,1509 @@
+{
+  "brain_seed": 0,
+  "n_kc": 512,
+  "near_hue": 210.0,
+  "shuffle_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "definitions": {
+    "frac_active": "fraction of KCs with nonzero rate on blue 240 deg",
+    "jaccard_blue_red": "Jaccard overlap of active KCs, blue 240 vs red 0",
+    "jaccard_nearby": "Jaccard overlap of active KCs, blue 240 vs hue 210",
+    "specificity": "avoid_blue_0h - avoid_red_0h after spaced punishment",
+    "spaced_massed_ratio": "LTM_spaced_24h / LTM_massed_24h",
+    "naive_balance": "untrained abs(approach_u - avoid_u) on blue",
+    "hemisphere_leak": "mean of right-hemisphere shares of KC rate and MBON drive when only left PNs are driven; null if that drive recruits no KC and no MBON",
+    "lobe_purity": "fraction of KC-to-MBON weight from a KC lobe onto an MBON compartment that names that lobe"
+  },
+  "claws": {
+    "mean_claws": 5.388671875,
+    "median_claws": 5.0,
+    "frac_connected": 0.018022313963210704
+  },
+  "rows": [
+    {
+      "control": "real",
+      "shuffle_seed": null,
+      "frac_active": 0.10546875,
+      "jaccard_blue_red": 0.008849557522123894,
+      "jaccard_nearby": 0.44594594594594594,
+      "avoid_blue_0h": 0.22620996057347798,
+      "avoid_blue_24h": 0.1564833414936601,
+      "avoid_red_0h": 0.0025157379832045725,
+      "specificity": 0.2236942225902734,
+      "LTM_spaced_24h": 0.33638253808021545,
+      "LTM_massed_24h": 0.12075167894363403,
+      "spaced_massed_ratio": 2.785737979156681,
+      "approach_red_24h": 0.6167705313567239,
+      "naive_balance": 0.004883496090769768,
+      "naive_valence": -0.004883496090769768,
+      "hemisphere_leak": 0.20437998726252138,
+      "kc_left_frac": 0.9153846012770066,
+      "kc_right_frac": 0.08461538726056125,
+      "mbon_left_frac": 0.6758554127355184,
+      "mbon_right_frac": 0.32414458726448153,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.1171875,
+      "unilateral_frac_active": 0.05078125
+    },
+    {
+      "control": "apl_off",
+      "shuffle_seed": null,
+      "frac_active": 0.330078125,
+      "jaccard_blue_red": 0.15141955835962145,
+      "jaccard_nearby": 0.5497835497835498,
+      "avoid_blue_0h": 0.25836014107876104,
+      "avoid_blue_24h": 0.20489175770238244,
+      "avoid_red_0h": 0.03683376163288721,
+      "specificity": 0.22152637944587383,
+      "LTM_spaced_24h": 0.3898666203022003,
+      "LTM_massed_24h": 0.1408313363790512,
+      "spaced_massed_ratio": 2.7683229480466207,
+      "approach_red_24h": 0.5505425759205824,
+      "naive_balance": 0.01413816213607788,
+      "naive_valence": -0.01413816213607788,
+      "hemisphere_leak": 0.15174776447876143,
+      "kc_left_frac": 0.972704798023362,
+      "kc_right_frac": 0.027295287020491693,
+      "mbon_left_frac": 0.7237998802657324,
+      "mbon_right_frac": 0.27620024193703113,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.3828125,
+      "unilateral_frac_active": 0.142578125
+    },
+    {
+      "control": "apl_uniform",
+      "shuffle_seed": null,
+      "frac_active": 0.115234375,
+      "jaccard_blue_red": 0.008264462809917356,
+      "jaccard_nearby": 0.44155844155844154,
+      "avoid_blue_0h": 0.22204547286247445,
+      "avoid_blue_24h": 0.1497519997297991,
+      "avoid_red_0h": 0.0018093502632367917,
+      "specificity": 0.22023612259923767,
+      "LTM_spaced_24h": 0.30526939034461975,
+      "LTM_massed_24h": 0.10970030725002289,
+      "spaced_massed_ratio": 2.782757842681941,
+      "approach_red_24h": 0.61897470026962,
+      "naive_balance": 0.004704546183347702,
+      "naive_valence": -0.004704546183347702,
+      "hemisphere_leak": 0.17085517161175567,
+      "kc_left_frac": 0.952662765301518,
+      "kc_right_frac": 0.047337278784759296,
+      "mbon_left_frac": 0.7056269355612479,
+      "mbon_right_frac": 0.29437306443875205,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.123046875,
+      "unilateral_frac_active": 0.068359375
+    },
+    {
+      "control": "pn_kc_dense",
+      "shuffle_seed": null,
+      "frac_active": 1.0,
+      "jaccard_blue_red": 1.0,
+      "jaccard_nearby": 0.646484375,
+      "avoid_blue_0h": 0.19964049585884097,
+      "avoid_blue_24h": 0.010122303374381738,
+      "avoid_red_0h": 0.19963803584489706,
+      "specificity": 2.4600139439112656e-06,
+      "LTM_spaced_24h": 0.0028597197961062193,
+      "LTM_massed_24h": 0.0020144435111433268,
+      "spaced_massed_ratio": 1.4196078372449092,
+      "approach_red_24h": 0.0020278992988332165,
+      "naive_balance": 3.0174851417541504e-06,
+      "naive_valence": -3.0174851417541504e-06,
+      "hemisphere_leak": null,
+      "kc_left_frac": null,
+      "kc_right_frac": null,
+      "mbon_left_frac": null,
+      "mbon_right_frac": null,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 1.0,
+      "unilateral_frac_active": 0.0
+    },
+    {
+      "control": "protein_synthesis_off",
+      "shuffle_seed": null,
+      "frac_active": 0.10546875,
+      "jaccard_blue_red": 0.008849557522123894,
+      "jaccard_nearby": 0.44594594594594594,
+      "avoid_blue_0h": 0.22536145085095607,
+      "avoid_blue_24h": 0.012741866277880775,
+      "avoid_red_0h": 0.0025157379832045725,
+      "specificity": 0.2228457128677515,
+      "LTM_spaced_24h": 0.0,
+      "LTM_massed_24h": 0.0,
+      "spaced_massed_ratio": null,
+      "approach_red_24h": 0.0077267603241657325,
+      "naive_balance": 0.004883496090769768,
+      "naive_valence": -0.004883496090769768,
+      "hemisphere_leak": 0.20437998726252138,
+      "kc_left_frac": 0.9153846012770066,
+      "kc_right_frac": 0.08461538726056125,
+      "mbon_left_frac": 0.6758554127355184,
+      "mbon_right_frac": 0.32414458726448153,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.1171875,
+      "unilateral_frac_active": 0.05078125
+    },
+    {
+      "control": "w_linear",
+      "shuffle_seed": null,
+      "frac_active": 0.10546875,
+      "jaccard_blue_red": 0.008849557522123894,
+      "jaccard_nearby": 0.44594594594594594,
+      "avoid_blue_0h": 0.2293697845920124,
+      "avoid_blue_24h": 0.23028432784309363,
+      "avoid_red_0h": 0.0025157379832045725,
+      "specificity": 0.22685404660880784,
+      "LTM_spaced_24h": 0.507710874080658,
+      "LTM_massed_24h": 0.30304864048957825,
+      "spaced_massed_ratio": 1.6753445033128864,
+      "approach_red_24h": 0.6171971686284566,
+      "naive_balance": 0.004883496090769768,
+      "naive_valence": -0.004883496090769768,
+      "hemisphere_leak": 0.20437998726252138,
+      "kc_left_frac": 0.9153846012770066,
+      "kc_right_frac": 0.08461538726056125,
+      "mbon_left_frac": 0.6758554127355184,
+      "mbon_right_frac": 0.32414458726448153,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.1171875,
+      "unilateral_frac_active": 0.05078125
+    },
+    {
+      "control": "pam_maint_off",
+      "shuffle_seed": null,
+      "frac_active": 0.10546875,
+      "jaccard_blue_red": 0.008849557522123894,
+      "jaccard_nearby": 0.44594594594594594,
+      "avoid_blue_0h": 0.22620996057347798,
+      "avoid_blue_24h": 0.1564833414936601,
+      "avoid_red_0h": 0.0025157379832045725,
+      "specificity": 0.2236942225902734,
+      "LTM_spaced_24h": 0.33638253808021545,
+      "LTM_massed_24h": 0.12075167894363403,
+      "spaced_massed_ratio": 2.785737979156681,
+      "approach_red_24h": 0.0077267603241657325,
+      "naive_balance": 0.004883496090769768,
+      "naive_valence": -0.004883496090769768,
+      "hemisphere_leak": 0.20437998726252138,
+      "kc_left_frac": 0.9153846012770066,
+      "kc_right_frac": 0.08461538726056125,
+      "mbon_left_frac": 0.6758554127355184,
+      "mbon_right_frac": 0.32414458726448153,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.1171875,
+      "unilateral_frac_active": 0.05078125
+    },
+    {
+      "control": "kc_apl",
+      "shuffle_seed": 0,
+      "frac_active": 0.119140625,
+      "jaccard_blue_red": 0.03875968992248062,
+      "jaccard_nearby": 0.3977272727272727,
+      "avoid_blue_0h": 0.19889252083402587,
+      "avoid_blue_24h": 0.131791075611953,
+      "avoid_red_0h": 0.008051992135899067,
+      "specificity": 0.1908405286981268,
+      "LTM_spaced_24h": 0.34061554074287415,
+      "LTM_massed_24h": 0.12162424623966217,
+      "spaced_massed_ratio": 2.8005562317869312,
+      "approach_red_24h": 0.5180132539876544,
+      "naive_balance": 0.008794235065579414,
+      "naive_valence": -0.008794235065579414,
+      "hemisphere_leak": 0.1906160913104457,
+      "kc_left_frac": 0.9424083684673075,
+      "kc_right_frac": 0.05759162373103738,
+      "mbon_left_frac": 0.6763594720510827,
+      "mbon_right_frac": 0.32364055888985405,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.142578125,
+      "unilateral_frac_active": 0.07421875
+    },
+    {
+      "control": "kc_apl",
+      "shuffle_seed": 1,
+      "frac_active": 0.130859375,
+      "jaccard_blue_red": 0.1076923076923077,
+      "jaccard_nearby": 0.45652173913043476,
+      "avoid_blue_0h": 0.23354989447141056,
+      "avoid_blue_24h": 0.17436855336491427,
+      "avoid_red_0h": 0.026822119964134587,
+      "specificity": 0.20672777450727597,
+      "LTM_spaced_24h": 0.3486640751361847,
+      "LTM_massed_24h": 0.12513504922389984,
+      "spaced_massed_ratio": 2.7863022973869778,
+      "approach_red_24h": 0.5181008363026389,
+      "naive_balance": 0.005353905260562897,
+      "naive_valence": -0.005353905260562897,
+      "hemisphere_leak": 0.15564126084876145,
+      "kc_left_frac": 0.9644670394790905,
+      "kc_right_frac": 0.035532994559094463,
+      "mbon_left_frac": 0.7242505040416561,
+      "mbon_right_frac": 0.27574952713842843,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.150390625,
+      "unilateral_frac_active": 0.078125
+    },
+    {
+      "control": "kc_apl",
+      "shuffle_seed": 2,
+      "frac_active": 0.125,
+      "jaccard_blue_red": 0.05511811023622047,
+      "jaccard_nearby": 0.5060240963855421,
+      "avoid_blue_0h": 0.2069364367395483,
+      "avoid_blue_24h": 0.14760431644584965,
+      "avoid_red_0h": 0.00952261017898311,
+      "specificity": 0.1974138265605652,
+      "LTM_spaced_24h": 0.3409097492694855,
+      "LTM_massed_24h": 0.12240773439407349,
+      "spaced_massed_ratio": 2.7850343849350017,
+      "approach_red_24h": 0.6286976933744997,
+      "naive_balance": 0.010741230100393295,
+      "naive_valence": -0.010741230100393295,
+      "hemisphere_leak": 0.19703374107981786,
+      "kc_left_frac": 0.9411765230868246,
+      "kc_right_frac": 0.05882353269292654,
+      "mbon_left_frac": 0.664756113626716,
+      "mbon_right_frac": 0.33524394946670916,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.13671875,
+      "unilateral_frac_active": 0.068359375
+    },
+    {
+      "control": "kc_apl",
+      "shuffle_seed": 3,
+      "frac_active": 0.146484375,
+      "jaccard_blue_red": 0.03496503496503497,
+      "jaccard_nearby": 0.5151515151515151,
+      "avoid_blue_0h": 0.2222964278252311,
+      "avoid_blue_24h": 0.15617681205991843,
+      "avoid_red_0h": 0.0058968412301732085,
+      "specificity": 0.2163995865950579,
+      "LTM_spaced_24h": 0.3522687554359436,
+      "LTM_massed_24h": 0.12599845230579376,
+      "spaced_massed_ratio": 2.795818115138429,
+      "approach_red_24h": 0.5609439461985625,
+      "naive_balance": 0.004140205681324005,
+      "naive_valence": -0.004140205681324005,
+      "hemisphere_leak": 0.1571723931715578,
+      "kc_left_frac": 0.9613526926154392,
+      "kc_right_frac": 0.03864734337770492,
+      "mbon_left_frac": 0.7243026161770147,
+      "mbon_right_frac": 0.27569744296541066,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.142578125,
+      "unilateral_frac_active": 0.076171875
+    },
+    {
+      "control": "kc_apl",
+      "shuffle_seed": 4,
+      "frac_active": 0.126953125,
+      "jaccard_blue_red": 0.04316546762589928,
+      "jaccard_nearby": 0.41304347826086957,
+      "avoid_blue_0h": 0.23753438207665323,
+      "avoid_blue_24h": 0.1680041946387408,
+      "avoid_red_0h": 0.015256841582999314,
+      "specificity": 0.22227754049365392,
+      "LTM_spaced_24h": 0.3725886940956116,
+      "LTM_massed_24h": 0.13352270424365997,
+      "spaced_massed_ratio": 2.7904519774830963,
+      "approach_red_24h": 0.5974315485250045,
+      "naive_balance": 0.008267940953373909,
+      "naive_valence": -0.008267940953373909,
+      "hemisphere_leak": 0.1722307637899017,
+      "kc_left_frac": 0.9558823941900664,
+      "kc_right_frac": 0.04411764963687915,
+      "mbon_left_frac": 0.6996561795175481,
+      "mbon_right_frac": 0.3003438779429243,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.15625,
+      "unilateral_frac_active": 0.078125
+    },
+    {
+      "control": "pn_kc",
+      "shuffle_seed": 0,
+      "frac_active": 0.140625,
+      "jaccard_blue_red": 0.007751937984496124,
+      "jaccard_nearby": 0.36,
+      "avoid_blue_0h": 0.32917819609453836,
+      "avoid_blue_24h": 0.2650740196794917,
+      "avoid_red_0h": 0.001421933187299895,
+      "specificity": 0.32775626290723847,
+      "LTM_spaced_24h": 0.3713044822216034,
+      "LTM_massed_24h": 0.13408705592155457,
+      "spaced_massed_ratio": 2.7691299482243013,
+      "approach_red_24h": 0.48267644373897906,
+      "naive_balance": 0.007690146565437317,
+      "naive_valence": 0.007690146565437317,
+      "hemisphere_leak": 0.5331660455050803,
+      "kc_left_frac": 0.48387092875569676,
+      "kc_right_frac": 0.5161290163091486,
+      "mbon_left_frac": 0.44979689263929573,
+      "mbon_right_frac": 0.5502030747010119,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.11328125,
+      "unilateral_frac_active": 0.08203125
+    },
+    {
+      "control": "pn_kc",
+      "shuffle_seed": 1,
+      "frac_active": 0.1328125,
+      "jaccard_blue_red": 0.008064516129032258,
+      "jaccard_nearby": 0.36633663366336633,
+      "avoid_blue_0h": 0.24222246120381433,
+      "avoid_blue_24h": 0.1965326202312387,
+      "avoid_red_0h": 0.0030668653060371294,
+      "specificity": 0.23915559589777718,
+      "LTM_spaced_24h": 0.3877774178981781,
+      "LTM_massed_24h": 0.14086996018886566,
+      "spaced_massed_ratio": 2.7527332113836147,
+      "approach_red_24h": 0.5877816919989111,
+      "naive_balance": 0.005992509424686432,
+      "naive_valence": -0.005992509424686432,
+      "hemisphere_leak": 0.4920414269165535,
+      "kc_left_frac": 0.49775784969109294,
+      "kc_right_frac": 0.5022421503089071,
+      "mbon_left_frac": 0.5181592648466137,
+      "mbon_right_frac": 0.4818407035241999,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.111328125,
+      "unilateral_frac_active": 0.1015625
+    },
+    {
+      "control": "pn_kc",
+      "shuffle_seed": 2,
+      "frac_active": 0.126953125,
+      "jaccard_blue_red": 0.0,
+      "jaccard_nearby": 0.4065934065934066,
+      "avoid_blue_0h": 0.2988262503593354,
+      "avoid_blue_24h": 0.2451507585264186,
+      "avoid_red_0h": 0.0013982910661378943,
+      "specificity": 0.29742795929319754,
+      "LTM_spaced_24h": 0.392229288816452,
+      "LTM_massed_24h": 0.14205515384674072,
+      "spaced_massed_ratio": 2.7611056564664813,
+      "approach_red_24h": 0.5819296780505593,
+      "naive_balance": 0.0057389140129089355,
+      "naive_valence": 0.0057389140129089355,
+      "hemisphere_leak": 0.6153229603363624,
+      "kc_left_frac": 0.4241071357296742,
+      "kc_right_frac": 0.5758928376611095,
+      "mbon_left_frac": 0.34524688604004616,
+      "mbon_right_frac": 0.6547530830116151,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.1015625,
+      "unilateral_frac_active": 0.078125
+    },
+    {
+      "control": "pn_kc",
+      "shuffle_seed": 3,
+      "frac_active": 0.12890625,
+      "jaccard_blue_red": 0.0,
+      "jaccard_nearby": 0.4318181818181818,
+      "avoid_blue_0h": 0.2809821667597426,
+      "avoid_blue_24h": 0.2252812506135237,
+      "avoid_red_0h": 0.0016166586843079512,
+      "specificity": 0.27936550807543464,
+      "LTM_spaced_24h": 0.39336487650871277,
+      "LTM_massed_24h": 0.14177417755126953,
+      "spaced_massed_ratio": 2.77458761040219,
+      "approach_red_24h": 0.5685598185756207,
+      "naive_balance": 0.014058351516723633,
+      "naive_valence": -0.014058351516723633,
+      "hemisphere_leak": 0.4605374090498975,
+      "kc_left_frac": 0.5727272559788605,
+      "kc_right_frac": 0.42727271692811974,
+      "mbon_left_frac": 0.5061978657943585,
+      "mbon_right_frac": 0.49380210117167517,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.126953125,
+      "unilateral_frac_active": 0.072265625
+    },
+    {
+      "control": "pn_kc",
+      "shuffle_seed": 4,
+      "frac_active": 0.146484375,
+      "jaccard_blue_red": 0.0,
+      "jaccard_nearby": 0.30275229357798167,
+      "avoid_blue_0h": 0.28312829595196054,
+      "avoid_blue_24h": 0.22019726080197644,
+      "avoid_red_0h": 0.0012220746100723723,
+      "specificity": 0.28190622134188814,
+      "LTM_spaced_24h": 0.35898956656455994,
+      "LTM_massed_24h": 0.1300162822008133,
+      "spaced_massed_ratio": 2.761112381371526,
+      "approach_red_24h": 0.4247866895829191,
+      "naive_balance": 0.004278399050235748,
+      "naive_valence": -0.004278399050235748,
+      "hemisphere_leak": 0.5470052242854101,
+      "kc_left_frac": 0.43703709263533785,
+      "kc_right_frac": 0.5629629956678458,
+      "mbon_left_frac": 0.46895249175061793,
+      "mbon_right_frac": 0.5310474529029744,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.12109375,
+      "unilateral_frac_active": 0.095703125
+    },
+    {
+      "control": "kc_mbon",
+      "shuffle_seed": 0,
+      "frac_active": 0.10546875,
+      "jaccard_blue_red": 0.008849557522123894,
+      "jaccard_nearby": 0.44594594594594594,
+      "avoid_blue_0h": 0.22343069152525769,
+      "avoid_blue_24h": 0.16058723862317564,
+      "avoid_red_0h": 0.0016045913943618074,
+      "specificity": 0.22182610013089588,
+      "LTM_spaced_24h": 0.33638253808021545,
+      "LTM_massed_24h": 0.12075167894363403,
+      "spaced_massed_ratio": 2.785737979156681,
+      "approach_red_24h": 0.5026202331074168,
+      "naive_balance": 0.0017955396324396133,
+      "naive_valence": 0.0017955396324396133,
+      "hemisphere_leak": 0.30011537753330314,
+      "kc_left_frac": 0.9153846012770066,
+      "kc_right_frac": 0.08461538726056125,
+      "mbon_left_frac": 0.4843846896995906,
+      "mbon_right_frac": 0.515615367806045,
+      "lobe_purity": 0.45690680004066936,
+      "frac_red": 0.1171875,
+      "unilateral_frac_active": 0.05078125
+    },
+    {
+      "control": "kc_mbon",
+      "shuffle_seed": 1,
+      "frac_active": 0.10546875,
+      "jaccard_blue_red": 0.008849557522123894,
+      "jaccard_nearby": 0.44594594594594594,
+      "avoid_blue_0h": 0.2589727421581352,
+      "avoid_blue_24h": 0.19925636098252708,
+      "avoid_red_0h": 0.0018951785114278638,
+      "specificity": 0.25707756364670736,
+      "LTM_spaced_24h": 0.33638253808021545,
+      "LTM_massed_24h": 0.12075167894363403,
+      "spaced_massed_ratio": 2.785737979156681,
+      "approach_red_24h": 0.44787284094349183,
+      "naive_balance": 0.00036353617906570435,
+      "naive_valence": -0.00036353617906570435,
+      "hemisphere_leak": 0.26955862318007,
+      "kc_left_frac": 0.9153846012770066,
+      "kc_right_frac": 0.08461538726056125,
+      "mbon_left_frac": 0.5454980860257325,
+      "mbon_right_frac": 0.4545018590995788,
+      "lobe_purity": 0.47410419688482697,
+      "frac_red": 0.1171875,
+      "unilateral_frac_active": 0.05078125
+    },
+    {
+      "control": "kc_mbon",
+      "shuffle_seed": 2,
+      "frac_active": 0.10546875,
+      "jaccard_blue_red": 0.008849557522123894,
+      "jaccard_nearby": 0.44594594594594594,
+      "avoid_blue_0h": 0.26892699766344036,
+      "avoid_blue_24h": 0.20331169194369136,
+      "avoid_red_0h": 0.0017687913492156033,
+      "specificity": 0.26715820631422477,
+      "LTM_spaced_24h": 0.33638253808021545,
+      "LTM_massed_24h": 0.12075167894363403,
+      "spaced_massed_ratio": 2.785737979156681,
+      "approach_red_24h": 0.4871536595847091,
+      "naive_balance": 0.0008411910384893417,
+      "naive_valence": 0.0008411910384893417,
+      "hemisphere_leak": 0.28428728394294783,
+      "kc_left_frac": 0.9153846012770066,
+      "kc_right_frac": 0.08461538726056125,
+      "mbon_left_frac": 0.5160408836425712,
+      "mbon_right_frac": 0.48395918062533444,
+      "lobe_purity": 0.4669909701782178,
+      "frac_red": 0.1171875,
+      "unilateral_frac_active": 0.05078125
+    },
+    {
+      "control": "kc_mbon",
+      "shuffle_seed": 3,
+      "frac_active": 0.10546875,
+      "jaccard_blue_red": 0.008849557522123894,
+      "jaccard_nearby": 0.44594594594594594,
+      "avoid_blue_0h": 0.25199465232156987,
+      "avoid_blue_24h": 0.18271841699888453,
+      "avoid_red_0h": 0.0012359882739153415,
+      "specificity": 0.2507586640476545,
+      "LTM_spaced_24h": 0.33638253808021545,
+      "LTM_massed_24h": 0.12075167894363403,
+      "spaced_massed_ratio": 2.785737979156681,
+      "approach_red_24h": 0.4667571185571641,
+      "naive_balance": 0.007270025089383125,
+      "naive_valence": 0.007270025089383125,
+      "hemisphere_leak": 0.31084116456934174,
+      "kc_left_frac": 0.9153846012770066,
+      "kc_right_frac": 0.08461538726056125,
+      "mbon_left_frac": 0.4629330042967521,
+      "mbon_right_frac": 0.5370669418781222,
+      "lobe_purity": 0.4785230424076719,
+      "frac_red": 0.1171875,
+      "unilateral_frac_active": 0.05078125
+    },
+    {
+      "control": "kc_mbon",
+      "shuffle_seed": 4,
+      "frac_active": 0.10546875,
+      "jaccard_blue_red": 0.008849557522123894,
+      "jaccard_nearby": 0.44594594594594594,
+      "avoid_blue_0h": 0.25863989244244523,
+      "avoid_blue_24h": 0.19321435025076686,
+      "avoid_red_0h": 0.0018383172241026636,
+      "specificity": 0.25680157521834257,
+      "LTM_spaced_24h": 0.33638253808021545,
+      "LTM_massed_24h": 0.12075167894363403,
+      "spaced_massed_ratio": 2.785737979156681,
+      "approach_red_24h": 0.46631343918564316,
+      "naive_balance": 0.00042046792805194855,
+      "naive_valence": -0.00042046792805194855,
+      "hemisphere_leak": 0.27898994653680736,
+      "kc_left_frac": 0.9153846012770066,
+      "kc_right_frac": 0.08461538726056125,
+      "mbon_left_frac": 0.5266355231759727,
+      "mbon_right_frac": 0.4733645058130535,
+      "lobe_purity": 0.46098623284467843,
+      "frac_red": 0.1171875,
+      "unilateral_frac_active": 0.05078125
+    },
+    {
+      "control": "mbon_valence",
+      "shuffle_seed": 0,
+      "frac_active": 0.10546875,
+      "jaccard_blue_red": 0.008849557522123894,
+      "jaccard_nearby": 0.44594594594594594,
+      "avoid_blue_0h": 0.29743589857558644,
+      "avoid_blue_24h": 0.24066003904449224,
+      "avoid_red_0h": 0.002192232024167166,
+      "specificity": 0.29524366655141926,
+      "LTM_spaced_24h": 0.34754887223243713,
+      "LTM_massed_24h": 0.12492463737726212,
+      "spaced_massed_ratio": 2.782068289562996,
+      "approach_red_24h": 0.458685950401454,
+      "naive_balance": 0.009789181873202324,
+      "naive_valence": -0.009789181873202324,
+      "hemisphere_leak": 0.20437998726252138,
+      "kc_left_frac": 0.9153846012770066,
+      "kc_right_frac": 0.08461538726056125,
+      "mbon_left_frac": 0.6758554127355184,
+      "mbon_right_frac": 0.32414458726448153,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.1171875,
+      "unilateral_frac_active": 0.05078125
+    },
+    {
+      "control": "mbon_valence",
+      "shuffle_seed": 1,
+      "frac_active": 0.10546875,
+      "jaccard_blue_red": 0.008849557522123894,
+      "jaccard_nearby": 0.44594594594594594,
+      "avoid_blue_0h": 0.10485239902626922,
+      "avoid_blue_24h": 0.07336292037199688,
+      "avoid_red_0h": 0.0005702915937565336,
+      "specificity": 0.10428210743251269,
+      "LTM_spaced_24h": 0.3220202326774597,
+      "LTM_massed_24h": 0.11536964029073715,
+      "spaced_massed_ratio": 2.7912042706031928,
+      "approach_red_24h": 0.5242599567262263,
+      "naive_balance": 0.007362404838204384,
+      "naive_valence": -0.007362404838204384,
+      "hemisphere_leak": 0.20437998726252138,
+      "kc_left_frac": 0.9153846012770066,
+      "kc_right_frac": 0.08461538726056125,
+      "mbon_left_frac": 0.6758554127355184,
+      "mbon_right_frac": 0.32414458726448153,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.1171875,
+      "unilateral_frac_active": 0.05078125
+    },
+    {
+      "control": "mbon_valence",
+      "shuffle_seed": 2,
+      "frac_active": 0.10546875,
+      "jaccard_blue_red": 0.008849557522123894,
+      "jaccard_nearby": 0.44594594594594594,
+      "avoid_blue_0h": 0.20619034018624263,
+      "avoid_blue_24h": 0.1491868215364502,
+      "avoid_red_0h": 0.001463514442275825,
+      "specificity": 0.2047268257439668,
+      "LTM_spaced_24h": 0.33638253808021545,
+      "LTM_massed_24h": 0.12075167894363403,
+      "spaced_massed_ratio": 2.785737979156681,
+      "approach_red_24h": 0.2546488113333266,
+      "naive_balance": 0.009227240458130836,
+      "naive_valence": 0.009227240458130836,
+      "hemisphere_leak": 0.20437998726252138,
+      "kc_left_frac": 0.9153846012770066,
+      "kc_right_frac": 0.08461538726056125,
+      "mbon_left_frac": 0.6758554127355184,
+      "mbon_right_frac": 0.32414458726448153,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.1171875,
+      "unilateral_frac_active": 0.05078125
+    },
+    {
+      "control": "mbon_valence",
+      "shuffle_seed": 3,
+      "frac_active": 0.10546875,
+      "jaccard_blue_red": 0.008849557522123894,
+      "jaccard_nearby": 0.44594594594594594,
+      "avoid_blue_0h": 0.15959766641556386,
+      "avoid_blue_24h": 0.11047392575023088,
+      "avoid_red_0h": 0.002125611159274322,
+      "specificity": 0.15747205525628954,
+      "LTM_spaced_24h": 0.3220202326774597,
+      "LTM_massed_24h": 0.11536964029073715,
+      "spaced_massed_ratio": 2.7912042706031928,
+      "approach_red_24h": 0.3874056580004535,
+      "naive_balance": 0.006143106147646904,
+      "naive_valence": 0.006143106147646904,
+      "hemisphere_leak": 0.20437998726252138,
+      "kc_left_frac": 0.9153846012770066,
+      "kc_right_frac": 0.08461538726056125,
+      "mbon_left_frac": 0.6758554127355184,
+      "mbon_right_frac": 0.32414458726448153,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.1171875,
+      "unilateral_frac_active": 0.05078125
+    },
+    {
+      "control": "mbon_valence",
+      "shuffle_seed": 4,
+      "frac_active": 0.10546875,
+      "jaccard_blue_red": 0.008849557522123894,
+      "jaccard_nearby": 0.44594594594594594,
+      "avoid_blue_0h": 0.2001885728082762,
+      "avoid_blue_24h": 0.140964942475072,
+      "avoid_red_0h": 0.0026042123179063352,
+      "specificity": 0.19758436049036987,
+      "LTM_spaced_24h": 0.34754887223243713,
+      "LTM_massed_24h": 0.12492463737726212,
+      "spaced_massed_ratio": 2.782068289562996,
+      "approach_red_24h": 0.3428995474614884,
+      "naive_balance": 0.002976778894662857,
+      "naive_valence": -0.002976778894662857,
+      "hemisphere_leak": 0.20437998726252138,
+      "kc_left_frac": 0.9153846012770066,
+      "kc_right_frac": 0.08461538726056125,
+      "mbon_left_frac": 0.6758554127355184,
+      "mbon_right_frac": 0.32414458726448153,
+      "lobe_purity": 0.6012687237806243,
+      "frac_red": 0.1171875,
+      "unilateral_frac_active": 0.05078125
+    }
+  ],
+  "summary": {
+    "real": {
+      "frac_active": {
+        "mean": 0.10546875,
+        "sd": 0.0,
+        "n": 1
+      },
+      "jaccard_blue_red": {
+        "mean": 0.008849557522123894,
+        "sd": 0.0,
+        "n": 1
+      },
+      "jaccard_nearby": {
+        "mean": 0.44594594594594594,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_blue_0h": {
+        "mean": 0.22620996057347798,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_blue_24h": {
+        "mean": 0.1564833414936601,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_red_0h": {
+        "mean": 0.0025157379832045725,
+        "sd": 0.0,
+        "n": 1
+      },
+      "specificity": {
+        "mean": 0.2236942225902734,
+        "sd": 0.0,
+        "n": 1
+      },
+      "LTM_spaced_24h": {
+        "mean": 0.33638253808021545,
+        "sd": 0.0,
+        "n": 1
+      },
+      "LTM_massed_24h": {
+        "mean": 0.12075167894363403,
+        "sd": 0.0,
+        "n": 1
+      },
+      "spaced_massed_ratio": {
+        "mean": 2.785737979156681,
+        "sd": 0.0,
+        "n": 1
+      },
+      "approach_red_24h": {
+        "mean": 0.6167705313567239,
+        "sd": 0.0,
+        "n": 1
+      },
+      "naive_balance": {
+        "mean": 0.004883496090769768,
+        "sd": 0.0,
+        "n": 1
+      },
+      "hemisphere_leak": {
+        "mean": 0.20437998726252138,
+        "sd": 0.0,
+        "n": 1
+      },
+      "lobe_purity": {
+        "mean": 0.6012687237806243,
+        "sd": 0.0,
+        "n": 1
+      },
+      "n": 1
+    },
+    "apl_off": {
+      "frac_active": {
+        "mean": 0.330078125,
+        "sd": 0.0,
+        "n": 1
+      },
+      "jaccard_blue_red": {
+        "mean": 0.15141955835962145,
+        "sd": 0.0,
+        "n": 1
+      },
+      "jaccard_nearby": {
+        "mean": 0.5497835497835498,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_blue_0h": {
+        "mean": 0.25836014107876104,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_blue_24h": {
+        "mean": 0.20489175770238244,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_red_0h": {
+        "mean": 0.03683376163288721,
+        "sd": 0.0,
+        "n": 1
+      },
+      "specificity": {
+        "mean": 0.22152637944587383,
+        "sd": 0.0,
+        "n": 1
+      },
+      "LTM_spaced_24h": {
+        "mean": 0.3898666203022003,
+        "sd": 0.0,
+        "n": 1
+      },
+      "LTM_massed_24h": {
+        "mean": 0.1408313363790512,
+        "sd": 0.0,
+        "n": 1
+      },
+      "spaced_massed_ratio": {
+        "mean": 2.7683229480466207,
+        "sd": 0.0,
+        "n": 1
+      },
+      "approach_red_24h": {
+        "mean": 0.5505425759205824,
+        "sd": 0.0,
+        "n": 1
+      },
+      "naive_balance": {
+        "mean": 0.01413816213607788,
+        "sd": 0.0,
+        "n": 1
+      },
+      "hemisphere_leak": {
+        "mean": 0.15174776447876143,
+        "sd": 0.0,
+        "n": 1
+      },
+      "lobe_purity": {
+        "mean": 0.6012687237806243,
+        "sd": 0.0,
+        "n": 1
+      },
+      "n": 1
+    },
+    "apl_uniform": {
+      "frac_active": {
+        "mean": 0.115234375,
+        "sd": 0.0,
+        "n": 1
+      },
+      "jaccard_blue_red": {
+        "mean": 0.008264462809917356,
+        "sd": 0.0,
+        "n": 1
+      },
+      "jaccard_nearby": {
+        "mean": 0.44155844155844154,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_blue_0h": {
+        "mean": 0.22204547286247445,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_blue_24h": {
+        "mean": 0.1497519997297991,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_red_0h": {
+        "mean": 0.0018093502632367917,
+        "sd": 0.0,
+        "n": 1
+      },
+      "specificity": {
+        "mean": 0.22023612259923767,
+        "sd": 0.0,
+        "n": 1
+      },
+      "LTM_spaced_24h": {
+        "mean": 0.30526939034461975,
+        "sd": 0.0,
+        "n": 1
+      },
+      "LTM_massed_24h": {
+        "mean": 0.10970030725002289,
+        "sd": 0.0,
+        "n": 1
+      },
+      "spaced_massed_ratio": {
+        "mean": 2.782757842681941,
+        "sd": 0.0,
+        "n": 1
+      },
+      "approach_red_24h": {
+        "mean": 0.61897470026962,
+        "sd": 0.0,
+        "n": 1
+      },
+      "naive_balance": {
+        "mean": 0.004704546183347702,
+        "sd": 0.0,
+        "n": 1
+      },
+      "hemisphere_leak": {
+        "mean": 0.17085517161175567,
+        "sd": 0.0,
+        "n": 1
+      },
+      "lobe_purity": {
+        "mean": 0.6012687237806243,
+        "sd": 0.0,
+        "n": 1
+      },
+      "n": 1
+    },
+    "pn_kc_dense": {
+      "frac_active": {
+        "mean": 1.0,
+        "sd": 0.0,
+        "n": 1
+      },
+      "jaccard_blue_red": {
+        "mean": 1.0,
+        "sd": 0.0,
+        "n": 1
+      },
+      "jaccard_nearby": {
+        "mean": 0.646484375,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_blue_0h": {
+        "mean": 0.19964049585884097,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_blue_24h": {
+        "mean": 0.010122303374381738,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_red_0h": {
+        "mean": 0.19963803584489706,
+        "sd": 0.0,
+        "n": 1
+      },
+      "specificity": {
+        "mean": 2.4600139439112656e-06,
+        "sd": 0.0,
+        "n": 1
+      },
+      "LTM_spaced_24h": {
+        "mean": 0.0028597197961062193,
+        "sd": 0.0,
+        "n": 1
+      },
+      "LTM_massed_24h": {
+        "mean": 0.0020144435111433268,
+        "sd": 0.0,
+        "n": 1
+      },
+      "spaced_massed_ratio": {
+        "mean": 1.4196078372449092,
+        "sd": 0.0,
+        "n": 1
+      },
+      "approach_red_24h": {
+        "mean": 0.0020278992988332165,
+        "sd": 0.0,
+        "n": 1
+      },
+      "naive_balance": {
+        "mean": 3.0174851417541504e-06,
+        "sd": 0.0,
+        "n": 1
+      },
+      "hemisphere_leak": {
+        "mean": null,
+        "sd": null,
+        "n": 0
+      },
+      "lobe_purity": {
+        "mean": 0.6012687237806243,
+        "sd": 0.0,
+        "n": 1
+      },
+      "n": 1
+    },
+    "protein_synthesis_off": {
+      "frac_active": {
+        "mean": 0.10546875,
+        "sd": 0.0,
+        "n": 1
+      },
+      "jaccard_blue_red": {
+        "mean": 0.008849557522123894,
+        "sd": 0.0,
+        "n": 1
+      },
+      "jaccard_nearby": {
+        "mean": 0.44594594594594594,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_blue_0h": {
+        "mean": 0.22536145085095607,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_blue_24h": {
+        "mean": 0.012741866277880775,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_red_0h": {
+        "mean": 0.0025157379832045725,
+        "sd": 0.0,
+        "n": 1
+      },
+      "specificity": {
+        "mean": 0.2228457128677515,
+        "sd": 0.0,
+        "n": 1
+      },
+      "LTM_spaced_24h": {
+        "mean": 0.0,
+        "sd": 0.0,
+        "n": 1
+      },
+      "LTM_massed_24h": {
+        "mean": 0.0,
+        "sd": 0.0,
+        "n": 1
+      },
+      "spaced_massed_ratio": {
+        "mean": null,
+        "sd": null,
+        "n": 0
+      },
+      "approach_red_24h": {
+        "mean": 0.0077267603241657325,
+        "sd": 0.0,
+        "n": 1
+      },
+      "naive_balance": {
+        "mean": 0.004883496090769768,
+        "sd": 0.0,
+        "n": 1
+      },
+      "hemisphere_leak": {
+        "mean": 0.20437998726252138,
+        "sd": 0.0,
+        "n": 1
+      },
+      "lobe_purity": {
+        "mean": 0.6012687237806243,
+        "sd": 0.0,
+        "n": 1
+      },
+      "n": 1
+    },
+    "w_linear": {
+      "frac_active": {
+        "mean": 0.10546875,
+        "sd": 0.0,
+        "n": 1
+      },
+      "jaccard_blue_red": {
+        "mean": 0.008849557522123894,
+        "sd": 0.0,
+        "n": 1
+      },
+      "jaccard_nearby": {
+        "mean": 0.44594594594594594,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_blue_0h": {
+        "mean": 0.2293697845920124,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_blue_24h": {
+        "mean": 0.23028432784309363,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_red_0h": {
+        "mean": 0.0025157379832045725,
+        "sd": 0.0,
+        "n": 1
+      },
+      "specificity": {
+        "mean": 0.22685404660880784,
+        "sd": 0.0,
+        "n": 1
+      },
+      "LTM_spaced_24h": {
+        "mean": 0.507710874080658,
+        "sd": 0.0,
+        "n": 1
+      },
+      "LTM_massed_24h": {
+        "mean": 0.30304864048957825,
+        "sd": 0.0,
+        "n": 1
+      },
+      "spaced_massed_ratio": {
+        "mean": 1.6753445033128864,
+        "sd": 0.0,
+        "n": 1
+      },
+      "approach_red_24h": {
+        "mean": 0.6171971686284566,
+        "sd": 0.0,
+        "n": 1
+      },
+      "naive_balance": {
+        "mean": 0.004883496090769768,
+        "sd": 0.0,
+        "n": 1
+      },
+      "hemisphere_leak": {
+        "mean": 0.20437998726252138,
+        "sd": 0.0,
+        "n": 1
+      },
+      "lobe_purity": {
+        "mean": 0.6012687237806243,
+        "sd": 0.0,
+        "n": 1
+      },
+      "n": 1
+    },
+    "pam_maint_off": {
+      "frac_active": {
+        "mean": 0.10546875,
+        "sd": 0.0,
+        "n": 1
+      },
+      "jaccard_blue_red": {
+        "mean": 0.008849557522123894,
+        "sd": 0.0,
+        "n": 1
+      },
+      "jaccard_nearby": {
+        "mean": 0.44594594594594594,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_blue_0h": {
+        "mean": 0.22620996057347798,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_blue_24h": {
+        "mean": 0.1564833414936601,
+        "sd": 0.0,
+        "n": 1
+      },
+      "avoid_red_0h": {
+        "mean": 0.0025157379832045725,
+        "sd": 0.0,
+        "n": 1
+      },
+      "specificity": {
+        "mean": 0.2236942225902734,
+        "sd": 0.0,
+        "n": 1
+      },
+      "LTM_spaced_24h": {
+        "mean": 0.33638253808021545,
+        "sd": 0.0,
+        "n": 1
+      },
+      "LTM_massed_24h": {
+        "mean": 0.12075167894363403,
+        "sd": 0.0,
+        "n": 1
+      },
+      "spaced_massed_ratio": {
+        "mean": 2.785737979156681,
+        "sd": 0.0,
+        "n": 1
+      },
+      "approach_red_24h": {
+        "mean": 0.0077267603241657325,
+        "sd": 0.0,
+        "n": 1
+      },
+      "naive_balance": {
+        "mean": 0.004883496090769768,
+        "sd": 0.0,
+        "n": 1
+      },
+      "hemisphere_leak": {
+        "mean": 0.20437998726252138,
+        "sd": 0.0,
+        "n": 1
+      },
+      "lobe_purity": {
+        "mean": 0.6012687237806243,
+        "sd": 0.0,
+        "n": 1
+      },
+      "n": 1
+    },
+    "kc_apl": {
+      "frac_active": {
+        "mean": 0.1296875,
+        "sd": 0.010297989317550053,
+        "n": 5
+      },
+      "jaccard_blue_red": {
+        "mean": 0.05594012208838861,
+        "sd": 0.029905174067973734,
+        "n": 5
+      },
+      "jaccard_nearby": {
+        "mean": 0.4576936203311269,
+        "sd": 0.05298163816414648,
+        "n": 5
+      },
+      "avoid_blue_0h": {
+        "mean": 0.2198419323893738,
+        "sd": 0.016676219675837253,
+        "n": 5
+      },
+      "avoid_blue_24h": {
+        "mean": 0.15558899042427524,
+        "sd": 0.016861573044647478,
+        "n": 5
+      },
+      "avoid_red_0h": {
+        "mean": 0.013110081018437858,
+        "sd": 0.008412990422264621,
+        "n": 5
+      },
+      "specificity": {
+        "mean": 0.20673185137093597,
+        "sd": 0.01298550436008129,
+        "n": 5
+      },
+      "LTM_spaced_24h": {
+        "mean": 0.3510093629360199,
+        "sd": 0.013065103459447062,
+        "n": 5
+      },
+      "LTM_massed_24h": {
+        "mean": 0.12573763728141785,
+        "sd": 0.004718226455781281,
+        "n": 5
+      },
+      "spaced_massed_ratio": {
+        "mean": 2.7916326013460875,
+        "sd": 0.006528632681513854,
+        "n": 5
+      },
+      "approach_red_24h": {
+        "mean": 0.564637455677672,
+        "sd": 0.04881670236152257,
+        "n": 5
+      },
+      "naive_balance": {
+        "mean": 0.007459503412246704,
+        "sd": 0.002676569208094969,
+        "n": 5
+      },
+      "hemisphere_leak": {
+        "mean": 0.1745388500400969,
+        "sd": 0.018898001040477622,
+        "n": 5
+      },
+      "lobe_purity": {
+        "mean": 0.6012687237806243,
+        "sd": 0.0,
+        "n": 5
+      },
+      "n": 5
+    },
+    "pn_kc": {
+      "frac_active": {
+        "mean": 0.13515625,
+        "sd": 0.008217064049985403,
+        "n": 5
+      },
+      "jaccard_blue_red": {
+        "mean": 0.003163290822705676,
+        "sd": 0.004332923919417046,
+        "n": 5
+      },
+      "jaccard_nearby": {
+        "mean": 0.3735001031305873,
+        "sd": 0.04933301549604172,
+        "n": 5
+      },
+      "avoid_blue_0h": {
+        "mean": 0.28686747407387825,
+        "sd": 0.031523820348795785,
+        "n": 5
+      },
+      "avoid_blue_24h": {
+        "mean": 0.23044718197052977,
+        "sd": 0.025967086291942304,
+        "n": 5
+      },
+      "avoid_red_0h": {
+        "mean": 0.0017451645707710485,
+        "sd": 0.0007519689918672629,
+        "n": 5
+      },
+      "specificity": {
+        "mean": 0.2851223095031072,
+        "sd": 0.03211504999620429,
+        "n": 5
+      },
+      "LTM_spaced_24h": {
+        "mean": 0.38073312640190127,
+        "sd": 0.015025200740638109,
+        "n": 5
+      },
+      "LTM_massed_24h": {
+        "mean": 0.13776052594184876,
+        "sd": 0.005424239636353917,
+        "n": 5
+      },
+      "spaced_massed_ratio": {
+        "mean": 2.7637337615696227,
+        "sd": 0.008392191904731523,
+        "n": 5
+      },
+      "approach_red_24h": {
+        "mean": 0.5291468643893978,
+        "sd": 0.07215953759818794,
+        "n": 5
+      },
+      "naive_balance": {
+        "mean": 0.007551664113998413,
+        "sd": 0.0038336486797172823,
+        "n": 5
+      },
+      "hemisphere_leak": {
+        "mean": 0.5296146132186608,
+        "sd": 0.058831053141334855,
+        "n": 5
+      },
+      "lobe_purity": {
+        "mean": 0.6012687237806243,
+        "sd": 0.0,
+        "n": 5
+      },
+      "n": 5
+    },
+    "kc_mbon": {
+      "frac_active": {
+        "mean": 0.10546875,
+        "sd": 0.0,
+        "n": 5
+      },
+      "jaccard_blue_red": {
+        "mean": 0.008849557522123894,
+        "sd": 0.0,
+        "n": 5
+      },
+      "jaccard_nearby": {
+        "mean": 0.44594594594594594,
+        "sd": 0.0,
+        "n": 5
+      },
+      "avoid_blue_0h": {
+        "mean": 0.2523929952221697,
+        "sd": 0.017281954055087343,
+        "n": 5
+      },
+      "avoid_blue_24h": {
+        "mean": 0.18781761175980907,
+        "sd": 0.01708457856690295,
+        "n": 5
+      },
+      "avoid_red_0h": {
+        "mean": 0.001668573350604656,
+        "sd": 0.0002652499142536926,
+        "n": 5
+      },
+      "specificity": {
+        "mean": 0.250724421871565,
+        "sd": 0.01719358634983528,
+        "n": 5
+      },
+      "LTM_spaced_24h": {
+        "mean": 0.33638253808021545,
+        "sd": 0.0,
+        "n": 5
+      },
+      "LTM_massed_24h": {
+        "mean": 0.12075167894363403,
+        "sd": 0.0,
+        "n": 5
+      },
+      "spaced_massed_ratio": {
+        "mean": 2.785737979156681,
+        "sd": 0.0,
+        "n": 5
+      },
+      "approach_red_24h": {
+        "mean": 0.474143458275685,
+        "sd": 0.021131756856215426,
+        "n": 5
+      },
+      "naive_balance": {
+        "mean": 0.002138151973485947,
+        "sd": 0.002925547481180105,
+        "n": 5
+      },
+      "hemisphere_leak": {
+        "mean": 0.28875847915249403,
+        "sd": 0.016588206815980083,
+        "n": 5
+      },
+      "lobe_purity": {
+        "mean": 0.46750224847121286,
+        "sd": 0.008944649440145067,
+        "n": 5
+      },
+      "n": 5
+    },
+    "mbon_valence": {
+      "frac_active": {
+        "mean": 0.10546875,
+        "sd": 0.0,
+        "n": 5
+      },
+      "jaccard_blue_red": {
+        "mean": 0.008849557522123894,
+        "sd": 0.0,
+        "n": 5
+      },
+      "jaccard_nearby": {
+        "mean": 0.44594594594594594,
+        "sd": 0.0,
+        "n": 5
+      },
+      "avoid_blue_0h": {
+        "mean": 0.19365297540238766,
+        "sd": 0.07073913543164821,
+        "n": 5
+      },
+      "avoid_blue_24h": {
+        "mean": 0.14292972983564842,
+        "sd": 0.06222367941901971,
+        "n": 5
+      },
+      "avoid_red_0h": {
+        "mean": 0.0017911723074760361,
+        "sd": 0.0007955566752697175,
+        "n": 5
+      },
+      "specificity": {
+        "mean": 0.19186180309491163,
+        "sd": 0.07024764054999898,
+        "n": 5
+      },
+      "LTM_spaced_24h": {
+        "mean": 0.33510414958000184,
+        "sd": 0.012784309562651454,
+        "n": 5
+      },
+      "LTM_massed_24h": {
+        "mean": 0.12026804685592651,
+        "sd": 0.004785142221471216,
+        "n": 5
+      },
+      "spaced_massed_ratio": {
+        "mean": 2.7864566198978116,
+        "sd": 0.004585621692048699,
+        "n": 5
+      },
+      "approach_red_24h": {
+        "mean": 0.3935799847845897,
+        "sd": 0.10395256348524347,
+        "n": 5
+      },
+      "naive_balance": {
+        "mean": 0.007099742442369461,
+        "sd": 0.002726825315704641,
+        "n": 5
+      },
+      "hemisphere_leak": {
+        "mean": 0.20437998726252138,
+        "sd": 0.0,
+        "n": 5
+      },
+      "lobe_purity": {
+        "mean": 0.6012687237806243,
+        "sd": 0.0,
+        "n": 5
+      },
+      "n": 5
+    }
+  }
+}

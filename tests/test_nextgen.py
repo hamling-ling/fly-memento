@@ -5,9 +5,12 @@ import numpy as np
 from brain.nextgen.brain import NextBrain
 from brain.nextgen.connectome import build_network
 from brain.nextgen.electrical import run_episode
+from brain.nextgen.molecular import Molecular
 from brain.nextgen.protocol import train_punish, train_reward
 from brain.nextgen.sensory import pn_drive
 from brain.nextgen import constants as C
+from sim.element_ablation import DiagnosticMolecular
+from sim.element_contributions import hemisphere_scores, lobe_purity
 
 
 def test_connectome_counts_match_research_log():
@@ -114,3 +117,43 @@ def test_protein_block_removes_ltm_and_leaves_arm():
     assert intact_r["LTM"] > blocked_r["LTM"]
     assert blocked_r["ARM"] > 0.02
     assert abs(blocked_r["ARM"] - intact_r["ARM"]) < 0.08
+
+
+def test_diagnostic_controls_keep_default_wiring():
+    real = build_network(n_kc=512, seed=0)
+    again = build_network(n_kc=512, seed=0, shuffle_seed=7)
+    assert np.allclose(real["pn_kc"], again["pn_kc"])
+    assert np.allclose(real["kc_mbon"], again["kc_mbon"])
+    dense = build_network(n_kc=512, seed=0, shuffle="pn_kc_dense")
+    assert np.all(dense["pn_kc"] > 0)
+    uniform = build_network(n_kc=512, seed=0, shuffle="apl_uniform")
+    assert len(np.unique(np.round(uniform["apl_kc"], 6))) == 1
+    shuffled = build_network(n_kc=512, seed=0, shuffle="mbon_valence", shuffle_seed=0)
+    assert np.allclose(shuffled["kc_mbon"], real["kc_mbon"])
+    assert not np.array_equal(shuffled["mbon_role"], real["mbon_role"])
+    assert lobe_purity(real) > lobe_purity(build_network(n_kc=512, seed=0, shuffle="kc_mbon", shuffle_seed=0))
+    leak = hemisphere_scores(real, True, 0)
+    assert leak["kc_left_frac"] > leak["kc_right_frac"]
+    silent = hemisphere_scores(dense, True, 0)
+    assert silent["unilateral_frac_active"] == 0.0
+    assert silent["hemisphere_leak"] is None
+
+
+def test_diagnostic_ablation_defaults_match_frozen_step():
+    dan = np.array(["PPL1", "PAM"])
+    frozen = Molecular(4, 2, dan)
+    copied = DiagnosticMolecular(Molecular(4, 2, dan))
+    rate = np.array([0.2, 0.0, 0.1, 0.0], np.float32)
+    for _ in range(8):
+        frozen.step(0.05, rate, 0.4, 0.3, 0.2)
+        copied.step(0.05, rate, 0.4, 0.3, 0.2)
+    assert np.allclose(frozen.w, copied.w)
+    assert np.allclose(frozen.T, copied.T)
+    assert np.allclose(frozen.P, copied.P)
+    linear = DiagnosticMolecular(Molecular(4, 2, dan), w_linear=True)
+    held = DiagnosticMolecular(Molecular(4, 2, dan), pam_maint=False)
+    for _ in range(8):
+        linear.step(0.05, rate, 0.4, 0.3, 0.2)
+        held.step(0.05, rate, 0.4, 0.3, 0.2)
+    assert not np.allclose(linear.w, frozen.w)
+    assert float(held.T[1].max()) <= float(frozen.T[1].max()) + 1e-6

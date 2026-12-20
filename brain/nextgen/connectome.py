@@ -65,10 +65,15 @@ def build_network(
 ) -> dict:
     """Dense matrices for the prototype.
 
-    ``shuffle`` is one of ``None``, ``pn_kc``, ``kc_apl``, ``kc_mbon``.
-    A shuffle permutes the postsynaptic partner of each edge and keeps the
-    synapse count, so the degree sequence of the shuffled side is not
-    preserved. That is the control used here; it is stated in the document.
+    ``shuffle`` is one of ``None``, ``pn_kc``, ``kc_apl``, ``kc_mbon``,
+    ``apl_uniform``, ``pn_kc_dense``, ``mbon_valence``.
+    An edge shuffle permutes the entries of the weight matrix and keeps the
+    multiset of synapse counts, so the degree sequence of the shuffled side
+    is not preserved. ``apl_uniform`` and ``pn_kc_dense`` replace those
+    weights with a uniform matrix of the same mean before the same
+    postsynaptic normalisation. ``mbon_valence`` permutes DAN family and
+    approach/avoid labels and leaves the synapses unchanged. These extra
+    modes are diagnostic controls. The default call is unchanged.
     """
     raw = load_raw()
     kc_keep = subsample_kc(raw, n_kc, seed=seed)
@@ -131,6 +136,14 @@ def build_network(
         flat = kc_mbon.ravel().copy()
         rng.shuffle(flat)
         kc_mbon = flat.reshape(kc_mbon.shape)
+    elif shuffle == "apl_uniform":
+        # Same total weight, spread evenly. Diagnostic only.
+        kc_apl = np.full_like(kc_apl, float(kc_apl.mean()) if kc_apl.size else 0.0)
+        apl_kc = np.full_like(apl_kc, float(apl_kc.mean()) if apl_kc.size else 0.0)
+    elif shuffle == "pn_kc_dense":
+        pn_kc = np.full_like(pn_kc, float(pn_kc.mean()) if pn_kc.size else 0.0)
+    elif shuffle == "mbon_valence":
+        pass
     elif shuffle is not None:
         raise ValueError(shuffle)
 
@@ -161,6 +174,10 @@ def build_network(
     mbon_comp = np.array([comp_index[str(c)] for c in raw["mbon_comp"]], np.int32)
     dan = raw["mbon_dan"].astype(str)
     role = raw["mbon_role"].astype(str)
+    if shuffle == "mbon_valence":
+        order = rng.permutation(len(role))
+        dan = dan[order]
+        role = role[order]
 
     nbytes = (
         pn_kc.nbytes + apl_kc.nbytes + kc_apl.nbytes + kc_mbon.nbytes
@@ -176,6 +193,8 @@ def build_network(
         "pn_type": raw["pn_type"].astype(str),
         "pn_side": raw["pn_side"].astype(np.int8),
         "mbon_type": raw["mbon_type"].astype(str),
+        "mbon_side": raw["mbon_side"].astype(np.int8),
+        "mbon_comp_name": raw["mbon_comp"].astype(str),
         "mbon_comp": mbon_comp,
         "mbon_dan": dan,
         "mbon_role": role,

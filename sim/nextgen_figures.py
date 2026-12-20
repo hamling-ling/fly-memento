@@ -20,6 +20,63 @@ for _font in ("WenQuanYi Micro Hei", "Noto Sans CJK JP", "IPAexGothic"):
 ROOT = Path(__file__).resolve().parents[1] / "docs" / "results" / "membrane_tag"
 
 
+LABELS = {
+    "real": "実配線",
+    "apl_off": "APL停止",
+    "kc_apl": "KC→APL\n入替",
+    "apl_uniform": "APL一様",
+    "pn_kc": "PN→KC\n入替",
+    "pn_kc_dense": "PN→KC\n密",
+    "kc_mbon": "KC→MBON\n入替",
+    "mbon_valence": "価の\n入替",
+    "protein_synthesis_off": "合成停止",
+    "w_linear": "w線形",
+    "pam_maint_off": "PAM維持\n停止",
+}
+WIRING = ["real", "apl_off", "kc_apl", "apl_uniform", "pn_kc", "pn_kc_dense", "kc_mbon", "mbon_valence"]
+ALL = WIRING + ["protein_synthesis_off", "w_linear", "pam_maint_off"]
+
+
+def _bars(ax, summary, controls, key, ylabel, title):
+    means = [np.nan if summary[name][key]["mean"] is None else summary[name][key]["mean"] for name in controls]
+    sds = [0.0 if summary[name][key]["sd"] is None else summary[name][key]["sd"] for name in controls]
+    colors = ["#1f4e79" if name == "real" else "#7a8b99" for name in controls]
+    ax.bar(np.arange(len(controls)), means, yerr=sds, color=colors, capsize=2)
+    ax.set_xticks(np.arange(len(controls)), [LABELS[name] for name in controls], fontsize=7, rotation=30, ha="right")
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+
+
+def _element_figures(report):
+    summary = report["summary"]
+    fig, axes = plt.subplots(2, 2, figsize=(11.2, 7.0))
+    _bars(axes[0, 0], summary, WIRING, "frac_active", "青での活動 KC 割合", "まばらさ")
+    _bars(axes[0, 1], summary, WIRING, "jaccard_blue_red", "Jaccard", "青と赤の重なり")
+    _bars(axes[1, 0], summary, WIRING, "jaccard_nearby", "Jaccard", "青と近い色相 210° の重なり")
+    _bars(axes[1, 1], summary, WIRING, "avoid_red_0h", "赤の回避指数", "未訓練の赤への漏れ")
+    fig.tight_layout()
+    fig.savefig(ROOT / "wiring_controls.png", dpi=140)
+    plt.close(fig)
+
+    fig, axes = plt.subplots(2, 2, figsize=(11.4, 7.2))
+    _bars(axes[0, 0], summary, WIRING, "hemisphere_leak", "反対半球へ漏れた割合", "左 PN だけを駆動したときの漏れ")
+    _bars(axes[0, 1], summary, WIRING, "lobe_purity", "対応する葉への重み割合", "KC の葉と MBON 区画")
+    _bars(axes[1, 0], summary, ALL, "LTM_spaced_24h", "24 時間の長期成分", "分散学習")
+    ax = axes[1, 1]
+    x = np.arange(len(ALL))
+    ax.bar(x - 0.18, [summary[n]["LTM_massed_24h"]["mean"] for n in ALL], 0.36,
+           yerr=[summary[n]["LTM_massed_24h"]["sd"] for n in ALL], label="集中 LTM", color="#c47b2b", capsize=2)
+    ax.bar(x + 0.18, [summary[n]["approach_red_24h"]["mean"] for n in ALL], 0.36,
+           yerr=[summary[n]["approach_red_24h"]["sd"] for n in ALL], label="赤の接近 24時間", color="#2e7d4f", capsize=2)
+    ax.set_xticks(x, [LABELS[n] for n in ALL], fontsize=7, rotation=30, ha="right")
+    ax.set_ylim(0.0, 0.85)
+    ax.set_title("集中の長期成分と報酬の接近")
+    ax.legend(frameon=False, fontsize=7, loc="upper right")
+    fig.tight_layout()
+    fig.savefig(ROOT / "element_contributions.png", dpi=140)
+    plt.close(fig)
+
+
 def main():
     metrics = json.loads((ROOT / "metrics.json").read_text())
     main_rows = metrics["main"]
@@ -54,16 +111,20 @@ def main():
     fig.savefig(ROOT / "approach_avoidance.png", dpi=140)
     plt.close(fig)
 
-    fig, ax = plt.subplots(figsize=(6.4, 3.4))
-    names = ["実配線", "PN→KC\nシャッフル", "KC→APL\nシャッフル", "KC→MBON\nシャッフル", "APL停止"]
-    keys = ["None", "pn_kc", "kc_apl", "kc_mbon"]
-    avoid = [metrics["shuffle"][k]["avoid_blue"] for k in keys] + [metrics["apl_off"]["avoid_blue"]]
-    ax.bar(names, avoid, color=["#1f4e79", "#7a8b99", "#7a8b99", "#7a8b99", "#a33b32"])
-    ax.set_ylabel("青の回避指数（訓練直後）")
-    ax.set_title("配線シャッフルと APL 停止")
-    fig.tight_layout()
-    fig.savefig(ROOT / "wiring_controls.png", dpi=140)
-    plt.close(fig)
+    contrib_path = ROOT / "element_contributions.json"
+    if contrib_path.exists():
+        _element_figures(json.loads(contrib_path.read_text()))
+    else:
+        fig, ax = plt.subplots(figsize=(6.4, 3.4))
+        names = ["実配線", "PN→KC\nシャッフル", "KC→APL\nシャッフル", "KC→MBON\nシャッフル", "APL停止"]
+        keys = ["None", "pn_kc", "kc_apl", "kc_mbon"]
+        avoid = [metrics["shuffle"][k]["avoid_blue"] for k in keys] + [metrics["apl_off"]["avoid_blue"]]
+        ax.bar(names, avoid, color=["#1f4e79", "#7a8b99", "#7a8b99", "#7a8b99", "#a33b32"])
+        ax.set_ylabel("青の回避指数（訓練直後）")
+        ax.set_title("配線シャッフルと APL 停止")
+        fig.tight_layout()
+        fig.savefig(ROOT / "wiring_controls.png", dpi=140)
+        plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(6.6, 3.5))
     seeds = sorted({row["seed"] for row in main_rows})
