@@ -224,6 +224,14 @@ $`o_c`$ は、APL のオクトパミンや DPM のセロトニンなど、ARM �
 
 最初の試作では $`o_c`$ を一定とし、ARM の形成と消去が内部状態だけで分かれるかを見る。次に APL と DPM の活動から $`o_c`$ を作り、APL 抑制や DPM 抑制の操作で ARM がどう変わるかを比べる。
 
+長期成分 $`L_{cj}`$ の増加は、タグ $`T_{cj}`$ とタンパク質供給 $`P_j`$ の積で決まり、ARM 成分 $`A_{cj}`$ はその式へ直接入らない。これは、ARM を長期記憶の前段階ではなく、長期成分と並列な記憶経路として扱うためである。実際のハエでは、*radish* 変異により ARM が損なわれても LTM は残り（Tully et al. 1994）、CREB の抑制型により LTM が止まっても ARM は残る（Yin et al. 1994）。したがって、ARM の量に比例して長期成分が増える形や、ARM が長期成分へ変換される形は採用しない。
+
+ただし、ARM と長期成分が完全に無関係なわけではない。MP1 と MV1 のドーパミン細胞は、ARM と LTM の排他的な切り替えとして働くことが報告されている（Plaçais et al. 2012）。本モデルでは、ARM そのものが長期成分の形成を直接止めるのではなく、DAN 振動の一致信号 $`z`$ が ARM を弱める方向と、供給系への入力を強める方向の両方へ働く。競合は、共通の上流状態を介する間接的なものとする。
+
+現在の設計では ARM と長期成分を同じ KC の同じ区画に持つが、実際の ARM には、APL のオクトパミンが α′β′ KC へ働く経路と、DPM のセロトニンが αβ KC へ働く経路が並列にある（Wu et al. 2013）。KC の型や区画によって ARM と長期成分の置き場所が部分的に分かれる可能性は、試作で分ける。同じシナプスに両成分を持つ場合は、8 章の乗算形により、ARM が強いほど長期成分が行動へ追加で効く余地は小さくなる。つまり、長期成分の形成は ARM に直接依存しないが、その表出には ARM との競合が入る。
+
+比較候補として、長期成分の形成へ $`1/(1+\kappa_A A_{cj})`$ の弱い競合因子を入れる版も試す。$`\kappa_A`$ は ARM による競合の強さである。ただし、これは最初の試作には入れず、間接的な競合だけで分散学習と集中学習の違いが再現できない場合に限って比較する。
+
 報酬側は、PAM の DAN 活動が回避を促す MBON の区画にタグを立て、同時に供給系を強く駆動する形にする。単試行で長期成分が残るのは、報酬直後に窓を開くからではなく、PAM の持続活動が供給 $`P_j`$ をタグの寿命以内に十分高くするため、という説明に置き換える。報酬側でも、タグ、供給、捕捉の式は罰側と共有する。異なるのは、担当する区画、DAN 活動の時間経過、供給系への入力の強さである。
 
 ## 8. 重みへの反映
@@ -296,6 +304,8 @@ KC から MBON への実配線と MBON 膜電位を入れ、区画重みの単�
 | KC のまばらな活動と APL 抑制 | Lin et al. 2014、Amin et al. 2020 | 方向は文献に基づく。利得と時定数は仮定 |
 | KC から MBON への抑圧と価 | Aso et al. 2014 | 区画と符号は文献とコネクトームに基づく |
 | MP1 と MV1 の振動による LTM の制御 | Plaçais et al. 2012 | 間隔効果の本命候補 |
+| ARM と LTM の分離 | Tully et al. 1994、Yin et al. 1994 | 並列経路として扱い、競合は DAN 振動を介する間接的なものとする |
+| ARM の並列経路 | Wu et al. 2013 | APL のオクトパミンと DPM のセロトニンによる経路を分ける候補 |
 | 進行中のドーパミンによる忘却 | Berry et al. 2012 | 短期成分の忘却項に対応 |
 | cAMP、PKA、CREB、タンパク質合成 | ショウジョウバエ長期記憶の分子経路 | 状態を圧縮した供給系として表す |
 | シナプスタグと捕捉 | Frey and Morris 1997 | 哺乳類海馬からの仮説の移植。キノコ体で確立した機構ではない |
@@ -318,3 +328,9 @@ Frey, U., and Morris, R. G. M. (1997). Synaptic tagging and long-term potentiati
 Lin, A. C., Bygrave, A. M., de Calignon, A., Lee, T., and Miesenböck, G. (2014). Sparse, decorrelated odor coding in the mushroom body enhances learned odor discrimination. Nature Neuroscience, 17(4), 559--568. https://doi.org/10.1038/nn.3660
 
 Plaçais, P.-Y., Trannoy, S., Isabel, G., et al. (2012). Slow oscillations in two pairs of dopaminergic neurons gate long-term memory formation in Drosophila. Nature Neuroscience, 15(4), 592--599. https://doi.org/10.1038/nn.3055
+
+Tully, T., Preat, T., Boynton, S. C., and Del Vecchio, M. (1994). Genetic dissection of consolidated memory in Drosophila. Cell, 79(1), 35--47. https://doi.org/10.1016/0092-8674(94)90398-0
+
+Wu, C.-L., Shih, M.-F. M., Lee, P.-T., and Chiang, A.-S. (2013). An octopamine-mushroom body circuit modulates the formation of anesthesia-resistant memory in Drosophila. Current Biology, 23(23), 2346--2354. https://doi.org/10.1016/j.cub.2013.09.056
+
+Yin, J. C., Wallach, J. S., Del Vecchio, M., Wilder, E. L., Zhou, H., Quinn, W. G., and Tully, T. (1994). Induction of a dominant negative CREB transgene specifically blocks long-term memory in Drosophila. Cell, 79(1), 49--58. https://doi.org/10.1016/0092-8674(94)90399-9
