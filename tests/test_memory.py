@@ -42,7 +42,7 @@ def test_restore_then_matches_the_brain_that_kept_running():
     assert np.array_equal(brain.mb.S, other.mb.S)
     assert np.array_equal(brain.dan.D, other.dan.D)
     assert other.compression == 5.0
-    dark = np.zeros(10, np.float32)
+    dark = np.zeros(9, np.float32)
     for i in range(80):
         view = red if i % 2 == 0 else dark
         if i % 19 == 0:

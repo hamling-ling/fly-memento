@@ -15,7 +15,7 @@ def test_compression_one_oscillator_matches_the_unscaled_step():
     """A regression pin: compression 1 must stay the pre-scaling Euler step."""
     brain = make_brain(0, compression=1.0)
     red = pn_code([0.5], [CS_PLUS_HUE])
-    dark = np.zeros(10, np.float32)
+    dark = np.zeros(9, np.float32)
     for i in range(100):
         view = red if i % 2 == 0 else dark
         brain.step(view, view, 0.02)
@@ -31,7 +31,7 @@ def test_oscillator_period_is_stable_in_biological_time():
         brain = make_brain(0, compression=compression)
         # Same parameter set as seed 0, which is OSC_SETS[0].
         assert brain.dan.gs[0] == pytest.approx(gs)
-        dark = np.zeros(10, np.float32)
+        dark = np.zeros(9, np.float32)
         samples = []
         bio_target = 40.0
         steps = int(round((bio_target / compression) / unit_dt))

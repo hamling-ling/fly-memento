@@ -53,8 +53,7 @@ N_COMPARTMENTS = 3
 # Normalised aversive drive from the connectome readout (DESIGN.md).
 GAINS = np.array([0.21, 0.46, 0.33], np.float32)
 
-# 8 hue bins at 45° plus one brightness PN. A tenth component (sqrt brightness)
-# is carried along and not read by the Kenyon cells.
+# 8 hue bins at 45° plus one brightness PN.
 HUES = np.arange(8, dtype=np.float64) * 45.0
 HUE_SIGMA = 30.0
 # Red is punished (CS+), blue is safe (CS−). Degrees, on the same circle as

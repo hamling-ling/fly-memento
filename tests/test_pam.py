@@ -18,7 +18,7 @@ def _blue():
 
 
 def _dark():
-    return np.zeros(10, np.float32)
+    return np.zeros(9, np.float32)
 
 
 def _row(rows, horizon):
