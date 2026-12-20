@@ -1,8 +1,8 @@
-"""Avoidance of the untrained blue colour after punishment training on red.
+"""Avoidance of the untrained red colour after punishment training on blue.
 
-Seeds 0..19, compression 5. Training is ``sim.retention_stats.train``.
-Time 0 is the end of the last trial. Retention uses the exact idle in
-``sim.retention_stats``.
+Seeds 0..19, compression 5. Training is ``sim.retention_stats.train``:
+blue first, then red, with punishment during blue. Time 0 is the end of
+the last trial. Retention uses the exact idle in ``sim.retention_stats``.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ SEEDS = list(range(20))
 # 0.5 h samples from the end of training through 30 days.
 CURVE_HOURS = np.linspace(0.0, 30.0 * 24.0, 1441)
 KEY_HOURS = (0.0, 24.0, 72.0, 30.0 * 24.0)
-OUT = Path(__file__).resolve().parents[1] / "docs" / "figures" / "untrained_blue_stats.json"
+OUT = Path(__file__).resolve().parents[1] / "docs" / "figures" / "untrained_red_stats.json"
 
 
 def curve_job(args):

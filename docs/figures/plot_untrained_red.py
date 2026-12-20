@@ -1,6 +1,6 @@
-"""Plot untrained-blue avoidance after punishment training on red.
+"""Plot untrained-red avoidance after punishment training on blue.
 
-Reads docs/figures/untrained_blue_stats.json written by sim/untrained_blue_stats.py.
+Reads docs/figures/untrained_red_stats.json written by sim/untrained_red_stats.py.
 """
 import json
 from pathlib import Path
@@ -18,7 +18,7 @@ plt.rcParams["font.family"] = "WenQuanYi Micro Hei"
 plt.rcParams["axes.unicode_minus"] = False
 
 HERE = Path(__file__).parent
-DATA = json.loads((HERE / "untrained_blue_stats.json").read_text())
+DATA = json.loads((HERE / "untrained_red_stats.json").read_text())
 
 COLORS = {"spaced": "#1f4e79", "massed": "#b85c38"}
 LABELS = {"spaced": "分散", "massed": "集中"}
@@ -41,7 +41,7 @@ def main():
     ax = axes[0]
     for name in ("spaced", "massed"):
         shared = np.array(DATA["protocols"][name]["n_shared"], dtype=float)
-        alpha = np.array(DATA["protocols"][name]["alpha_blue_t0"], dtype=float)
+        alpha = np.array(DATA["protocols"][name]["alpha_red_t0"], dtype=float)
         x = shared + OFFSETS[name]
         for count in np.unique(shared):
             idx = np.flatnonzero(shared == count)
@@ -60,21 +60,22 @@ def main():
     ax.set_xlim(-0.4, 3.4)
     ax.set_ylim(-0.02, 0.45)
     ax.set_xlabel("赤と青の両方に応答する KC の数")
-    ax.set_ylabel("青の回避出力 α")
+    ax.set_ylabel("赤の回避出力 α")
     ax.legend(fontsize=8)
     ax.set_title("共有KC数の未訓練色への応答の影響")
 
     ax = axes[1]
     # Line colour follows the colour that was shown; line style separates
-    # spaced and massed training.
+    # spaced and massed training. The standard-deviation band belongs to
+    # the untrained colour.
     stimulus_colors = {"alpha_blue": "#1f5fbf", "alpha_red": "#d62728"}
     protocol_styles = {"spaced": "-", "massed": "--"}
     for name in ("spaced", "massed"):
-        days, mean, sd = _series(name, "alpha_blue")
-        ax.plot(days, mean, color=stimulus_colors["alpha_blue"], ls=protocol_styles[name], label=f"{LABELS[name]}・青")
-        ax.fill_between(days, np.maximum(0.0, mean - sd), mean + sd, color=stimulus_colors["alpha_blue"], alpha=0.15, linewidth=0)
-        days, red, _sd = _series(name, "alpha_red")
-        ax.plot(days, red, color=stimulus_colors["alpha_red"], lw=1.3, ls=protocol_styles[name], label=f"{LABELS[name]}・赤")
+        days, blue, _sd = _series(name, "alpha_blue")
+        ax.plot(days, blue, color=stimulus_colors["alpha_blue"], lw=1.3, ls=protocol_styles[name], label=f"{LABELS[name]}・青")
+        days, mean, sd = _series(name, "alpha_red")
+        ax.plot(days, mean, color=stimulus_colors["alpha_red"], ls=protocol_styles[name], label=f"{LABELS[name]}・赤")
+        ax.fill_between(days, np.maximum(0.0, mean - sd), mean + sd, color=stimulus_colors["alpha_red"], alpha=0.15, linewidth=0)
     ax.set_xscale("symlog", linthresh=1.0)
     ax.set_xlim(0, 30)
     ax.set_xticks([0, 1, 2, 5, 10, 20, 30])
@@ -86,9 +87,9 @@ def main():
     ax.set_title("訓練色と未訓練色への応答の時間変化")
 
     fig.tight_layout()
-    fig.savefig(HERE / "untrained-blue-alpha.png", dpi=150)
+    fig.savefig(HERE / "untrained-red-alpha.png", dpi=150)
     plt.close(fig)
-    print("wrote untrained-blue-alpha.png")
+    print("wrote untrained-red-alpha.png")
 
 
 if __name__ == "__main__":

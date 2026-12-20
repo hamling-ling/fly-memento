@@ -1,14 +1,14 @@
 """Cross effects between the punishment and reward pathways, and the
 untrained colour, for seeds 0..19 at compression 5.
 
-Punishment training is ``sim.retention_stats.train`` (5 trials of red then
-blue, punishment during red). Retention time 0 is the end of the last
+Punishment training is ``sim.retention_stats.train`` (5 trials of blue then
+red, punishment during blue). Retention time 0 is the end of the last
 trial. The reward protocol is ``sim.valence.train_reward``: red is viewed
 for 4 biological minutes, then one reward pulse.
 
 The eligibility check repeats the same training, but at the start of each
-red presentation after the first trial it sets the eligibility of the
-Kenyon cells that respond to blue and not to red to 0.
+blue presentation after the first trial it sets the eligibility of the
+Kenyon cells that respond to red and not to blue to 0.
 """
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def _readout(brain):
     avoid_blue, approach_blue, _ = brain.mb.valence(rs.BLUE)
     mb = brain.mb
     red, blue = _masks(brain)
-    blue_only = blue & ~red
+    red_only = red & ~blue
     ppl = mb.S + mb.A + mb.L
     clamp = lambda x: min(1.0, max(0.0, float(x)))
     return {
@@ -52,7 +52,7 @@ def _readout(brain):
         "n_shared": int((red & blue).sum()),
         "n_red": int(red.sum()),
         "n_blue": int(blue.sum()),
-        "ppl_blue_only": [float(ppl[c, blue_only].mean()) for c in range(ppl.shape[0])] if blue_only.any() else [],
+        "ppl_red_only": [float(ppl[c, red_only].mean()) for c in range(ppl.shape[0])] if red_only.any() else [],
     }
 
 
@@ -73,36 +73,36 @@ def reward_job(seed):
     return seed, _readout(brain)
 
 
-def eligibility_check(seed, rest, zero_blue_only):
+def eligibility_check(seed, rest, zero_red_only):
     """Same schedule as ``retention_stats.train``; optionally remove the
-    eligibility carried by blue-only Kenyon cells into each red presentation."""
+    eligibility carried by red-only Kenyon cells into each blue presentation."""
     brain = rs._brain(seed)
     rest_eligibility = []
     shock_eligibility = []
     for trial in range(5):
         brain.begin_cycle()
         red, blue = _masks(brain)
-        blue_only = blue & ~red
-        if zero_blue_only and trial > 0:
-            brain.mb.eligibility[blue_only] = 0.0
+        red_only = red & ~blue
+        if zero_red_only and trial > 0:
+            brain.mb.eligibility[red_only] = 0.0
         dt = rs._robot_dt()
-        steps = int(round(PROTOCOL["red"] / rs.BIO_DT))
+        steps = int(round(PROTOCOL["blue"] / rs.BIO_DT))
         every = int(round(PROTOCOL["punish_every"] / rs.BIO_DT))
         start = int(round(PROTOCOL["in_view"] / rs.BIO_DT))
         for i in range(steps):
             if i >= start and (i - start) % every == 0:
                 brain.request_shock()
                 if i == start and trial > 0:
-                    shock_eligibility.append(float(brain.mb.eligibility[blue_only].mean()))
-            brain.step(rs.RED, rs.RED, dt, in_train=True)
-        rs._phase(brain, rs.BLUE, PROTOCOL["blue"], False, False)
+                    shock_eligibility.append(float(brain.mb.eligibility[red_only].mean()))
+            brain.step(rs.BLUE, rs.BLUE, dt, in_train=True)
+        rs._phase(brain, rs.RED, PROTOCOL["red"], False, False)
         brain.end_cycle()
         if trial < 4:
             red, blue = _masks(brain)
-            blue_only = blue & ~red
-            before = float(brain.mb.eligibility[blue_only].mean())
+            red_only = red & ~blue
+            before = float(brain.mb.eligibility[red_only].mean())
             rs._rest(brain, rest, False)
-            rest_eligibility.append((before, float(brain.mb.eligibility[blue_only].mean())))
+            rest_eligibility.append((before, float(brain.mb.eligibility[red_only].mean())))
     out = _readout(brain)
     out["rest_eligibility"] = rest_eligibility
     out["first_shock_eligibility"] = shock_eligibility
@@ -134,9 +134,9 @@ def main():
             print(f"  {t}: reward trace max {max(r['reward_trace_max'] for r in rows):.6f}")
             for key in ("beta_red", "beta_blue", "alpha_red", "alpha_blue"):
                 print(f"    {key}: {_mean_sd([r[key] for r in rows])}")
-        print("  alpha_blue per seed at 0:", [round(r["0"]["alpha_blue"], 3) for r in trained[name]])
-        print("  blue-only S+ARM+LTM per compartment at 0:",
-              [[round(x, 3) for x in r["0"]["ppl_blue_only"]] for r in trained[name]])
+        print("  alpha_red per seed at 0:", [round(r["0"]["alpha_red"], 3) for r in trained[name]])
+        print("  red-only S+ARM+LTM per compartment at 0:",
+              [[round(x, 3) for x in r["0"]["ppl_red_only"]] for r in trained[name]])
     print("== reward on red")
     print(f"  punishment trace max {max(r['punish_trace_max'] for r in rewarded):.6f}")
     for key in ("alpha_red", "alpha_blue", "beta_red", "beta_blue"):
@@ -147,15 +147,15 @@ def main():
         print(f"== eligibility check, {name}")
         base = [eligibility_check(s, rest, False) for s in SEEDS]
         zero = [eligibility_check(s, rest, True) for s in SEEDS]
-        print("  blue-only eligibility before/after rest, seed 0:",
+        print("  red-only eligibility before/after rest, seed 0:",
               [(round(a, 4), round(b, 4)) for a, b in base[0]["rest_eligibility"]])
-        print("  blue-only eligibility at first shock of later trials, seed 0:",
+        print("  red-only eligibility at first shock of later trials, seed 0:",
               [round(x, 4) for x in base[0]["first_shock_eligibility"]])
-        print("  unchanged alpha_blue:", [round(r["alpha_blue"], 3) for r in base])
-        print("  blue-only eligibility zeroed, alpha_blue:", [round(r["alpha_blue"], 3) for r in zero])
-        print("  blue-only eligibility zeroed, blue-only S+ARM+LTM max:",
-              round(max(max(r["ppl_blue_only"]) for r in zero), 6))
-        print("  blue-only eligibility zeroed, alpha_red:", _mean_sd([r["alpha_red"] for r in zero]))
+        print("  unchanged alpha_red:", [round(r["alpha_red"], 3) for r in base])
+        print("  red-only eligibility zeroed, alpha_red:", [round(r["alpha_red"], 3) for r in zero])
+        print("  red-only eligibility zeroed, red-only S+ARM+LTM max:",
+              round(max((max(r["ppl_red_only"]) if r["ppl_red_only"] else 0.0) for r in zero), 6))
+        print("  red-only eligibility zeroed, alpha_blue:", _mean_sd([r["alpha_blue"] for r in zero]))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,8 @@
 """Multi-seed retention, ablation, and rest-interval sweeps of the brain model.
 
-Training is the fixed-colour protocol: 5 trials of red then blue, with
-punishment during red. Seeds 0..19 cover oscillator sets 0..3 equally,
+Training is the fixed-colour protocol: 5 trials of blue then red, with
+punishment during blue. The punished colour is shown first, matching the
+robot's automatic protocol. Seeds 0..19 cover oscillator sets 0..3 equally,
 because ``make_brain`` selects the set by ``seed % 4``. Compression is the
 paper default, 5. Retention time 0 is the end of the last trial.
 """
@@ -23,6 +24,7 @@ from brain.sets import NORMS, OSC_SETS
 
 RED = pn_code([0.5], [0.0])
 BLUE = pn_code([0.5], [240.0])
+PUNISHED = BLUE
 SEEDS = list(range(20))
 COMPRESSION = float(DEFAULT_COMPRESSION)
 BIO_DT = 0.02
@@ -114,8 +116,8 @@ def train(seed, rest, eps=0.1, freeze_phi=False):
     brain = _brain(seed, eps=eps)
     for trial in range(5):
         brain.begin_cycle()
-        _phase(brain, RED, PROTOCOL["red"], True, freeze_phi)
-        _phase(brain, BLUE, PROTOCOL["blue"], False, freeze_phi)
+        _phase(brain, BLUE, PROTOCOL["blue"], True, freeze_phi)
+        _phase(brain, RED, PROTOCOL["red"], False, freeze_phi)
         brain.end_cycle()
         _clamp_phi(brain, freeze_phi)
         if trial < 4:
@@ -124,7 +126,7 @@ def train(seed, rest, eps=0.1, freeze_phi=False):
 
 
 def probe(brain):
-    avoid, _approach, kenyon = brain.mb.valence(RED)
+    avoid, _approach, kenyon = brain.mb.valence(PUNISHED)
     alpha = min(1.0, max(0.0, float(avoid)))
     # Traces are averaged over the Kenyon cells active for the punished colour,
     # matching the retention readout. phi is a scalar.
