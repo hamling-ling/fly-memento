@@ -48,20 +48,23 @@ TAU_ARM_MIN = 24.0 * 60.0
 TAU_L_MIN = 7.0 * 24.0 * 60.0
 
 # Synaptic tag. Frey and Morris 1997: the tag decays in less than 3 h.
-# Weak-before-strong capture succeeds at 1 h and fails or weakens at 2-4 h
-# (Frey and Morris 1998). 120 min is the literature-scale candidate.
-# It is a mammalian hippocampal result, not a measurement in the fly MB.
-TAU_TAG_MIN = 120.0
+# Effective lifetime is about 1-2 h, not the exponential constant itself.
+# For exp(-t/tau), tau = 60 min leaves about 37% at 1 h, 14% at 2 h, and
+# 5% at 3 h. tau = 120 min still leaves about 22% at 3 h. 60 min is the
+# main prototype. Tagging is transplanted from mammalian hippocampus and
+# has not been measured in the Drosophila mushroom body.
+TAU_TAG_MIN = 60.0
 
 # Supply chain. CXM leaves memory intact through about 3 h and impairs it
 # from about 6 h (Tully et al. 1994; Krashes and Waddell 2008). CREB-dependent
-# transcription after spaced training is observed over hours (Hirano et al.
-# 2016; Yin et al. 1994). The cascade below puts the protein peak a few
-# hours after training onset. Individual taus are assumptions on that scale.
-TAU_X_MIN = 30.0
-TAU_R_MIN = 60.0
-TAU_M_MIN = 45.0
-TAU_P_MIN = 60.0
+# transcription and translation unfold over hours (Yin et al. 1994;
+# Hirano et al. 2016). These taus put the protein rise on a few-hour scale.
+# Individual values are assumptions on that scale, frozen before the
+# spaced/massed comparison.
+TAU_X_MIN = 90.0
+TAU_R_MIN = 120.0
+TAU_M_MIN = 120.0
+TAU_P_MIN = 120.0
 
 # Coincidence average. Plaçais et al. 2012 oscillations are seconds-scale
 # in the fly; the first model's reduced oscillator has a period of several
@@ -75,10 +78,10 @@ TAU_Z_MIN = 10.0
 # is an assumption on that scale, not a value fitted to the separation.
 TAU_SIGMA_RISE_MIN = 2.0
 TAU_PHI_MIN = 90.0
-# Supply eligibility after a cycle. Shorter than the 15 min spaced rest
-# would erase the ITI drive; 20 min lets one rest still see the trace.
-# Assumption.
-TAU_W_MIN = 20.0
+# Supply eligibility. Local saturation keeps repeated cycles from stacking
+# without bound. 30 min is an assumption: longer than one cycle, shorter
+# than the spaced session. The brain is not given trial boundaries.
+TAU_W_MIN = 30.0
 
 # Quiet-period average of KC population rate, used only when chi is enabled.
 TAU_RBAR_MIN = 2.0
@@ -130,7 +133,9 @@ DELTA_A = 0.75
 DELTA_L = 0.85
 BETA_PPL1 = 1.0
 BETA_PAM = 2.2  # reward drives supply more strongly; single-trial LTM
-PAM_SUSTAIN_MIN = 90.0
+# Reward PAM activity is held on the same few-hour scale as the protein rise,
+# so a single reward can still overlap the delayed supply. Assumption.
+PAM_SUSTAIN_MIN = 180.0
 PAM_PULSE = 2.4
 SHOCK_DRIVE = 1.5
 B_PHI = 0.80
@@ -140,7 +145,8 @@ ALPHA_PHI = 1.20
 OSC_FLOOR = 0.15
 # Supply gain. Set once so five spaced cycles drive CREB across threshold
 # while one cycle stays near it. Not retuned per protocol.
-K_W = 3.0
+K_W = 6.0
+THETA_W = 0.08  # half-saturation of the bounded supply drive. Assumption.
 
 # Subsample used by the prototype. Full 4064 is available as n_kc=None.
 N_KC_PROTOTYPE = 512

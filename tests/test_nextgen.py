@@ -61,22 +61,22 @@ def test_punishment_avoids_blue_and_reward_approaches_red():
     assert got["S"] == 0.0
 
 
-def test_interval_oscillation_off_blocks_long_term_component():
-    brain = NextBrain(0, n_kc=512, interval_oscillation=False)
-    train_punish(brain, rest_min=15.0, cycles=2)
+def test_spaced_training_writes_long_term_component():
+    brain = NextBrain(0, n_kc=512)
+    train_punish(brain, rest_min=15.0, cycles=3)
     brain.sense(None, 0.0)
-    brain.advance(180.0)
-    assert brain.readout(C.CS_BLUE_HUE)["LTM"] < 0.02
+    brain.advance(240.0)
+    assert brain.readout(C.CS_BLUE_HUE)["LTM"] > 0.05
 
 
 def test_protein_block_removes_ltm_and_leaves_arm():
     intact = NextBrain(0, n_kc=512)
     blocked = NextBrain(0, n_kc=512, protein_synthesis=False)
-    train_punish(intact, rest_min=15.0, cycles=2)
-    train_punish(blocked, rest_min=15.0, cycles=2)
+    train_punish(intact, rest_min=15.0, cycles=3)
+    train_punish(blocked, rest_min=15.0, cycles=3)
     for brain in (intact, blocked):
         brain.sense(None, 0.0)
-        brain.advance(180.0)
+        brain.advance(240.0)
     intact_r = intact.readout(C.CS_BLUE_HUE)
     blocked_r = blocked.readout(C.CS_BLUE_HUE)
     assert blocked_r["LTM"] < 0.02

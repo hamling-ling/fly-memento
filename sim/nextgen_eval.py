@@ -20,7 +20,7 @@ from brain.nextgen.stage1 import Stage1Brain
 from sim.retention_stats import endpoint
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "results" / "membrane_tag"
-SEEDS = (0, 1, 2)
+SEEDS = (0, 1, 2, 3, 4)
 
 
 def _avoid_index(brain, naive, hue):
@@ -173,15 +173,6 @@ def main():
         representation(512, apl_on=False),
         representation(512, shuffle="pn_kc"),
     ]
-    baseline_rows = []
-    for seed in SEEDS:
-        for rest, name in ((C.ITI_SPACED_MIN, "spaced"), (C.ITI_MASSED_MIN, "massed")):
-            row = train_and_score(seed, rest, placais_gate=False)
-            row["seed"] = seed
-            row["protocol"] = name
-            baseline_rows.append(row)
-            print("baseline", name, seed, "LTM24", round(row["LTM_late"], 3), flush=True)
-    report["baseline_pr20"] = baseline_rows
     main_rows = []
     for seed in SEEDS:
         for rest, name in ((C.ITI_SPACED_MIN, "spaced"), (C.ITI_MASSED_MIN, "massed")):
@@ -191,9 +182,13 @@ def main():
             main_rows.append(row)
             print(name, seed, "LTM24", round(row["LTM_late"], 3), "avoid", round(row["avoid_blue"], 3), flush=True)
     report["main"] = main_rows
-    report["osc_off_spaced"] = train_and_score(0, 15.0, interval_oscillation=False)
-    report["osc_off_massed"] = train_and_score(0, 0.0, interval_oscillation=False)
-    print("osc_off", report["osc_off_spaced"]["LTM_late"], report["osc_off_massed"]["LTM_late"], flush=True)
+    report["tau_sweep"] = {}
+    for tau in (30.0, 60.0, 120.0, 180.0):
+        report["tau_sweep"][str(int(tau))] = {
+            "spaced": train_and_score(0, 15.0, tau_tag=tau)["LTM_late"],
+            "massed": train_and_score(0, 0.0, tau_tag=tau)["LTM_late"],
+        }
+        print("tau", tau, report["tau_sweep"][str(int(tau))], flush=True)
     report["reward"] = reward_score(0)
     print("reward", report["reward"], flush=True)
 

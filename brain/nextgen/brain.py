@@ -29,7 +29,7 @@ class NextBrain:
         protein_synthesis: bool = True,
         tau_tag: float = C.TAU_TAG_MIN,
         kc_representation: str = "membrane",
-        placais_gate: bool = True,
+        placais_gate: bool = False,
         interval_oscillation: bool = True,
     ):
         self.seed = int(seed)

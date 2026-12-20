@@ -66,26 +66,37 @@ def main():
     plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(6.6, 3.5))
-    base = metrics.get("baseline_pr20", [])
-    labels = ["種0", "種1", "種2"]
-    x = np.arange(3)
-    def pick(rows, protocol, seed):
-        for row in rows:
+    seeds = sorted({row["seed"] for row in main_rows})
+    x = np.arange(len(seeds))
+    def pick(protocol, seed):
+        for row in main_rows:
             if row["protocol"] == protocol and row["seed"] == seed:
                 return row["LTM_late"]
         return 0.0
-    ax.plot(x, [pick(base, "spaced", s) for s in range(3)], marker="o", label="変更前・分散", color="#1f4e79")
-    ax.plot(x, [pick(base, "massed", s) for s in range(3)], marker="o", label="変更前・集中", color="#c47b2b")
-    ax.plot(x, [pick(main_rows, "spaced", s) for s in range(3)], marker="s", label="候補・分散", color="#1f4e79", ls="--")
-    ax.plot(x, [pick(main_rows, "massed", s) for s in range(3)], marker="s", label="候補・集中", color="#c47b2b", ls="--")
+    ax.plot(x, [pick("spaced", s) for s in seeds], marker="o", label="分散", color="#1f4e79")
+    ax.plot(x, [pick("massed", s) for s in seeds], marker="o", label="集中", color="#c47b2b")
     ax.axhline(0.25, color="gray", ls=":", lw=0.8)
-    ax.set_xticks(x, labels)
+    ax.set_xticks(x, [f"種{s}" for s in seeds])
     ax.set_ylabel("24時間の長期成分")
     ax.set_title("分散と集中の長期成分")
     ax.legend(frameon=False, fontsize=8)
     fig.tight_layout()
     fig.savefig(ROOT / "spaced_massed_candidate.png", dpi=140)
     plt.close(fig)
+
+    sweep = metrics.get("tau_sweep", {})
+    if sweep:
+        fig, ax = plt.subplots(figsize=(6.2, 3.4))
+        taus = sorted(int(k) for k in sweep)
+        ax.plot(taus, [sweep[str(t)]["spaced"] for t in taus], marker="o", label="分散", color="#1f4e79")
+        ax.plot(taus, [sweep[str(t)]["massed"] for t in taus], marker="o", label="集中", color="#c47b2b")
+        ax.set_xlabel("タグの時定数（分）")
+        ax.set_ylabel("24時間の長期成分")
+        ax.set_title("タグ時定数と分離")
+        ax.legend(frameon=False)
+        fig.tight_layout()
+        fig.savefig(ROOT / "tau_tag_sweep.png", dpi=140)
+        plt.close(fig)
 
     fig, axes = plt.subplots(1, 2, figsize=(8.4, 3.4))
     for key, label, color in (
