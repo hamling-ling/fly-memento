@@ -113,6 +113,32 @@ def _pam_duration(brain, step=1.0, limit=400.0):
     return elapsed
 
 
+def reward_loop_trace(seed=0, minutes=180.0, step=1.0, loop_feedback=True):
+    """PAM and MBON-alpha1 after one red reward, sampled during rest."""
+    brain = NextBrain(seed, loop_feedback=loop_feedback)
+    train_reward(brain)
+    brain.sense(None, 0.0)
+    rows = [
+        {
+            "minute": 0.0,
+            "pam": float(brain.pam),
+            "mbon_a1": float(brain.mbon_a1),
+        }
+    ]
+    elapsed = 0.0
+    while elapsed < minutes - 1e-12:
+        brain.advance(step)
+        elapsed += step
+        rows.append(
+            {
+                "minute": float(elapsed),
+                "pam": float(brain.pam),
+                "mbon_a1": float(brain.mbon_a1),
+            }
+        )
+    return rows
+
+
 def reward_score(seed=0, hours=24.0):
     naive = NextBrain(seed)
     brain = NextBrain(seed)
@@ -219,6 +245,10 @@ def main():
         print("tau", tau, report["tau_sweep"][str(int(tau))], flush=True)
     report["reward"] = reward_score(0)
     print("reward", report["reward"], flush=True)
+    report["reward_loop_trace"] = {
+        "closed": reward_loop_trace(0, loop_feedback=True),
+        "loop_cut": reward_loop_trace(0, loop_feedback=False),
+    }
 
     hours = [0, 1, 3, 6, 12, 24]
     report["curve_spaced"] = retention_curve(0, 15.0, hours)
