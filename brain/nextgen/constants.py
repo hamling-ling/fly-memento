@@ -138,7 +138,9 @@ BETA_PAM = 2.2  # reward drives supply more strongly; single-trial LTM
 # appetitive LTM. The gain is an assumption. When dan_pam returns to 0,
 # the maintenance term vanishes and the tag decays with tau_tag.
 K_MAINT = 0.08
-K_PAM_FB = 1.5
+# Continuous PAM maintenance of the cell-wide supply trace w.
+# Same logistic form as tag maintenance. Zero when dan_pam is 0.
+K_W_PAM = 3.0
 # Closed PAM--MBON-alpha1 loop. Intrinsic PAM decay is short. The
 # recurrent bout ends because a slow adaptation, loaded while PAM is
 # high, removes the MBON-to-PAM feedback. Gains and the adaptation
