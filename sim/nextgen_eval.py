@@ -103,6 +103,16 @@ def train_and_score(seed, rest, hours=24.0, **kwargs):
     return immediate
 
 
+def _pam_duration(brain, step=1.0, limit=400.0):
+    """Minutes of rest until PAM falls to 0.05. The brain is not given a rest label."""
+    brain.sense(None, 0.0)
+    elapsed = 0.0
+    while brain.pam > 0.05 and elapsed < limit:
+        brain.advance(step)
+        elapsed += step
+    return elapsed
+
+
 def reward_score(seed=0, hours=24.0):
     naive = NextBrain(seed)
     brain = NextBrain(seed)
@@ -111,15 +121,28 @@ def reward_score(seed=0, hours=24.0):
         "approach_red": _approach_index(brain, naive, C.CS_RED_HUE),
         "approach_blue": _approach_index(brain, naive, C.CS_BLUE_HUE),
         "LTM_pam": brain.readout(C.CS_RED_HUE)["LTM_pam"],
+        "pam_after_train": float(brain.pam),
     }
-    _hold(brain, hours)
+    out["pam_duration_min"] = _pam_duration(brain)
+    # Duration measurement already advanced the clock. Finish the 24 h hold.
+    held = out["pam_duration_min"]
+    if held < hours * 60.0:
+        _hold(brain, hours - held / 60.0)
     out["approach_red_late"] = _approach_index(brain, naive, C.CS_RED_HUE)
+    out["approach_blue_late"] = _approach_index(brain, naive, C.CS_BLUE_HUE)
     out["LTM_pam_late"] = brain.readout(C.CS_RED_HUE)["LTM_pam"]
     blocked = NextBrain(seed, protein_synthesis=False)
     train_reward(blocked)
     _hold(blocked, hours)
     out["cxm_approach_red_late"] = _approach_index(blocked, naive, C.CS_RED_HUE)
     out["cxm_LTM_pam_late"] = blocked.readout(C.CS_RED_HUE)["LTM_pam"]
+    cut = NextBrain(seed, loop_feedback=False)
+    train_reward(cut)
+    out["loop_cut_approach_red"] = _approach_index(cut, naive, C.CS_RED_HUE)
+    out["loop_cut_pam_duration_min"] = _pam_duration(cut)
+    _hold(cut, hours - out["loop_cut_pam_duration_min"] / 60.0)
+    out["loop_cut_approach_red_late"] = _approach_index(cut, naive, C.CS_RED_HUE)
+    out["loop_cut_LTM_pam_late"] = cut.readout(C.CS_RED_HUE)["LTM_pam"]
     return out
 
 

@@ -32,6 +32,8 @@ class NextBrain:
         placais_gate: bool = False,
         interval_oscillation: bool = True,
         shuffle_seed: int = 7,
+        loop_feedback: bool = True,
+        loop_adapt_min: float = C.TAU_LOOP_ADAPT_MIN,
     ):
         self.seed = int(seed)
         self.compression = float(compression)
@@ -61,6 +63,16 @@ class NextBrain:
         self.dan = DAN2(*osc, eps=0.1, osc=True)
         self.t_bio = 0.0
         self.pam = 0.0
+        self.mbon_a1 = 0.0
+        self.pam_adapt = 0.0
+        self.loop_feedback = bool(loop_feedback)
+        self.loop_adapt_min = float(loop_adapt_min)
+        self._a1_mbon = np.flatnonzero(self.net["mbon_type"] == "MBON07")
+        self._a1_comp = (
+            int(self.net["compartments"].index("a1"))
+            if "a1" in self.net["compartments"]
+            else None
+        )
         self.us_ext = 0.0
         self.last_shock = -1.0e9
         self.last_reward = -1.0e9
@@ -146,11 +158,56 @@ class NextBrain:
             self.mol.phi += dt / 20.0 * (
                 -self.mol.phi + C.ALPHA_PHI * excess * (1.0 - self.mol.phi)
             )
-        self.pam *= float(np.exp(-dt / C.PAM_SUSTAIN_MIN))
+        self._step_pam_loop(dt)
         # Plasticity is gated by the US pulse. Ongoing oscillation forgets
         # and supplies coincidence, but does not by itself write a new colour.
         punish_dan = shock
         return punish_dan, float(self.pam), coincidence, ongoing
+
+    def _a1_drive(self) -> float:
+        """Feedforward MBON-alpha1 drive from the current KC rate.
+
+        Darkness sets the KC rate to 0, so this drive is 0 at rest. The
+        recurrent MBON state can still be held up by PAM.
+        """
+        if self._a1_mbon.size == 0:
+            return 0.0
+        depression = self.mol.depression()
+        u = mbon_from_rates(self.net, self.kc_rate, depression)
+        drive = np.maximum(u[self._a1_mbon] - C.E_L, 0.0)
+        return float(drive.mean())
+
+    def _a1_tag(self) -> float:
+        # The recurrent gate reads the alpha1 tag only while that
+        # compartment is a PAM compartment. A valence shuffle can move the
+        # PAM label off alpha1; punishment must not then open the loop.
+        if self._a1_comp is None or self.dan_of_comp[self._a1_comp] != "PAM":
+            return 0.0
+        return float(np.max(self.mol.T[self._a1_comp]))
+
+    def _step_pam_loop(self, dt: float) -> None:
+        # Continuous closed loop. No reward means the alpha1 tag stays 0,
+        # so MBON drive cannot raise PAM. Cutting MBON-to-PAM feedback
+        # leaves only the short intrinsic decay.
+        drive = self._a1_drive()
+        tag = self._a1_tag()
+        feedback = 0.0
+        if self.loop_feedback:
+            feedback = (
+                C.K_MBON_TO_PAM
+                * self.mbon_a1
+                * (tag / (tag + 0.20))
+                * max(0.0, 1.0 - self.pam_adapt)
+            )
+        self.pam += dt / C.TAU_PAM_MIN * (-self.pam + feedback)
+        self.pam = max(0.0, float(self.pam))
+        recurrent = C.K_PAM_TO_MBON * (self.pam / (self.pam + 0.20))
+        self.mbon_a1 += dt / C.TAU_MBON_A1_MIN * (-self.mbon_a1 + drive + recurrent)
+        self.mbon_a1 = max(0.0, float(self.mbon_a1))
+        load = (self.pam / (self.pam + 0.20)) / self.loop_adapt_min
+        recover = self.pam_adapt / C.TAU_LOOP_RECOVER_MIN
+        self.pam_adapt += dt * (load - recover)
+        self.pam_adapt = float(min(1.0, max(0.0, self.pam_adapt)))
 
     def phi_mean(self) -> float:
         return float(np.mean(self.mol.phi))

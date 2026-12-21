@@ -139,6 +139,47 @@ def test_diagnostic_controls_keep_default_wiring():
     assert silent["hemisphere_leak"] is None
 
 
+def test_naive_pam_stays_quiet_and_loop_cut_drops_reward_memory():
+    naive = NextBrain(0, n_kc=512)
+    naive.sense(C.CS_RED_HUE, 0.5)
+    naive.advance(1.0)
+    naive.sense(None, 0.0)
+    naive.advance(30.0)
+    assert naive.pam == 0.0
+
+    rewarded = NextBrain(0, n_kc=512)
+    train_reward(rewarded)
+    rewarded.sense(None, 0.0)
+    rewarded.advance(20.0)
+    assert rewarded.pam > 0.2
+    waited = 20.0
+    while rewarded.pam > 0.05 and waited < 180.0:
+        rewarded.advance(5.0)
+        waited += 5.0
+    assert rewarded.pam <= 0.05
+    assert 40.0 <= waited <= 90.0
+
+    cut = NextBrain(0, n_kc=512, loop_feedback=False)
+    train_reward(cut)
+    cut.sense(None, 0.0)
+    cut.advance(20.0)
+    assert cut.pam < 0.05
+    cut.advance(24.0 * 60.0 - 20.0)
+    rewarded.advance(24.0 * 60.0 - waited)
+    base = naive.readout(C.CS_RED_HUE)
+    intact = rewarded.readout(C.CS_RED_HUE)
+    opened = cut.readout(C.CS_RED_HUE)
+    approach_intact = (base["avoid_u"] - intact["avoid_u"]) / base["avoid_u"]
+    approach_cut = (base["avoid_u"] - opened["avoid_u"]) / base["avoid_u"]
+    assert approach_intact > 0.2
+    assert approach_cut < 0.15
+    assert approach_cut < 0.5 * approach_intact
+
+    shuffled = NextBrain(0, n_kc=512, shuffle="mbon_valence", shuffle_seed=0)
+    train_punish(shuffled, rest_min=15.0, cycles=1)
+    assert shuffled.pam == 0.0
+
+
 def test_diagnostic_ablation_defaults_match_frozen_step():
     dan = np.array(["PPL1", "PAM"])
     frozen = Molecular(4, 2, dan)

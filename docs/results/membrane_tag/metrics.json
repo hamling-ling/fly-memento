@@ -288,13 +288,20 @@
     }
   },
   "reward": {
-    "approach_red": 0.26559437322352414,
-    "approach_blue": 0.00038783572215415587,
+    "approach_red": 0.26255705952973657,
+    "approach_blue": 0.00038213050773080326,
     "LTM_pam": 0.0,
-    "approach_red_late": 0.6167705313567239,
-    "LTM_pam_late": 0.8787147998809814,
-    "cxm_approach_red_late": 0.0077267603241657325,
-    "cxm_LTM_pam_late": 0.0
+    "pam_after_train": 1.5723601736476736,
+    "pam_duration_min": 67.0,
+    "approach_red_late": 0.5631488434902931,
+    "approach_blue_late": 8.914397536488411e-06,
+    "LTM_pam_late": 0.7952581644058228,
+    "cxm_approach_red_late": 0.007568041001936535,
+    "cxm_LTM_pam_late": 0.0,
+    "loop_cut_approach_red": 0.2623857518936587,
+    "loop_cut_pam_duration_min": 7.0,
+    "loop_cut_approach_red_late": 0.06218820195252074,
+    "loop_cut_LTM_pam_late": 0.06114732101559639
   },
   "curve_spaced": [
     {
@@ -648,5 +655,25 @@
     "tag": 3.687352506664965e-11,
     "protein": 2.5636807549744844e-05
   },
-  "element_contributions": "docs/results/membrane_tag/element_contributions.json"
+  "element_contributions": "docs/results/membrane_tag/element_contributions.json",
+  "reward_loop_windows": [
+    {
+      "loop_adapt_min": 55.0,
+      "pam_duration_min": 67.0,
+      "approach_red_24h": 0.5631488434902931,
+      "LTM_pam_24h": 0.7952581644058228
+    },
+    {
+      "loop_adapt_min": 90.0,
+      "pam_duration_min": 111.0,
+      "approach_red_24h": 0.5752856764636829,
+      "LTM_pam_24h": 0.8188607096672058
+    },
+    {
+      "loop_adapt_min": 120.0,
+      "pam_duration_min": 150.0,
+      "approach_red_24h": 0.5782221837394286,
+      "LTM_pam_24h": 0.8231437802314758
+    }
+  ]
 }
