@@ -13,7 +13,7 @@ import os
 import time
 from pathlib import Path
 
-from brain.snapshot import SnapshotError, dump, load, parse
+from brain.snapshot import SnapshotError
 
 DATA_DIR_NAME = "fly-memento-data"
 MEMORY_DIR_NAME = "memories"
@@ -73,7 +73,7 @@ def save_memory(brain, name: str | None = None, directory: Path | None = None) -
         chosen = clean_name(f"{base}-{suffix}")
         path = _file(folder, chosen)
         suffix += 1
-    payload = dump(brain)
+    payload = brain.snapshot()
     payload["name"] = chosen
     payload["saved_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
     path.write_text(json.dumps(payload, ensure_ascii=False, allow_nan=False), encoding="utf-8")
@@ -85,8 +85,7 @@ def load_memory(brain, name: str, directory: Path | None = None) -> dict:
     path = _file(memory_dir() if directory is None else directory, clean_name(name))
     payload = _read(path)
     # Validate fully before the live brain changes.
-    parse(payload, brain)
-    load(brain, payload)
+    brain.restore(payload)
     print(f"memory load {path}", flush=True)
     return {"name": path.stem, "path": str(path)}
 
@@ -99,8 +98,7 @@ def import_memory(brain, raw: bytes, name: str | None = None, directory: Path | 
         payload = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise StoreError("記憶ファイルが JSON ではありません。") from exc
-    parse(payload, brain)
-    load(brain, payload)
+    brain.restore(payload)
     chosen = name if name else payload.get("name")
     try:
         saved = save_memory(brain, name=None if chosen is None else str(chosen), directory=directory)

@@ -44,12 +44,19 @@ def punish_color(value: object) -> str:
 
 
 def phase_plan(
-    kind: str, rounds: int, compression: float, punish: str = "red"
+    kind: str,
+    rounds: int,
+    compression: float,
+    punish: str = "red",
+    rest_compression: float | None = None,
+    spec: dict | None = None,
 ) -> list[tuple[str, float]]:
     """Phase name and robot-seconds, including the immediate and next-day tests.
 
     The punished color is shown first. Omitting ``punish`` keeps the historical
-    red-then-blue order.
+    red-then-blue order. ``spec`` defaults to the first-model protocol.
+    ``rest_compression`` paces rest and the overnight wait when it differs
+    from the presentation compression.
     """
     if kind not in KINDS:
         raise ProtocolError("手順は分散、集中、1回のいずれかです。")
@@ -59,11 +66,13 @@ def phase_plan(
         raise ProtocolError("周の数は 1 から 20 です。")
     chosen = punish_color(punish)
     safe = "blue" if chosen == "red" else "red"
-    hot = robot_seconds(PROTOCOL[chosen], compression)
-    cold = robot_seconds(PROTOCOL[safe], compression)
-    rest = robot_seconds(PROTOCOL[KINDS[kind]["rest"]], compression)
-    test = robot_seconds(PROTOCOL["test"], compression)
-    day = robot_seconds(PROTOCOL["next_day"], compression)
+    lengths = PROTOCOL if spec is None else spec
+    rest_comp = compression if rest_compression is None else rest_compression
+    hot = robot_seconds(lengths[chosen], compression)
+    cold = robot_seconds(lengths[safe], compression)
+    rest = robot_seconds(lengths[KINDS[kind]["rest"]], rest_comp)
+    test = robot_seconds(lengths["test"], compression)
+    day = robot_seconds(lengths["next_day"], rest_comp)
     plan: list[tuple[str, float]] = []
     for index in range(rounds):
         plan.append((chosen, hot))
@@ -119,7 +128,14 @@ class AutoProtocol:
         if self.running:
             self.halt()
         if plan is None:
-            plan = phase_plan(kind, int(rounds), self.brain.compression, punish=chosen)
+            plan = phase_plan(
+                kind,
+                int(rounds),
+                _presentation_compression(self.brain),
+                punish=chosen,
+                rest_compression=_rest_compression(self.brain),
+                spec=_protocol_spec(self.brain),
+            )
             rounds = int(rounds)
         else:
             if kind not in KINDS:
@@ -155,6 +171,7 @@ class AutoProtocol:
         self.in_view = 0.0
         self.phase = "abort"
         self.cue_seq += 1
+        _release_clock(self.brain)
         print(f"protocol {self.kind or '-'} -> abort", flush=True)
 
     def halt(self) -> None:
@@ -164,6 +181,7 @@ class AutoProtocol:
         self.left = 0.0
         self.in_view = 0.0
         self.phase = "idle"
+        _release_clock(self.brain)
 
     def tick(self, dt: float, red_seen: bool, blue_seen: bool = False) -> None:
         if not self.running:
@@ -202,9 +220,10 @@ class AutoProtocol:
             self.in_view = 0.0
             return
         self.in_view += dt
-        comp = self.brain.compression
-        need = robot_seconds(PROTOCOL["in_view"], comp)
-        interval = robot_seconds(PROTOCOL["punish_every"], comp)
+        spec = _protocol_spec(self.brain)
+        comp = _presentation_compression(self.brain)
+        need = robot_seconds(spec["in_view"], comp)
+        interval = robot_seconds(spec["punish_every"], comp)
         if self.in_view + 1e-6 < need:
             return
         if self.clock + 1e-9 < self.next_punish:
@@ -233,6 +252,7 @@ class AutoProtocol:
         self.phase = "done"
         self.left = 0.0
         self.cue_seq += 1
+        _release_clock(self.brain)
         print(
             f"protocol {self.kind} -> done rounds {self.rounds} shocks {self.auto_shocks}",
             flush=True,
@@ -267,9 +287,50 @@ class AutoProtocol:
         self.phase = name
         self.left = float(length)
         self.cue_seq += 1
+        if name in {"red", "blue", "test", "test_next"}:
+            _use_train_clock(self.brain)
+        else:
+            _use_rest_clock(self.brain)
         print(
             f"protocol {self.kind} {previous} -> {name} "
             f"round {self.round_index}/{self.rounds} left {float(length):.2f}s "
             f"{PROMPTS.get(name, '')} punish {self.punish}",
             flush=True,
         )
+
+
+def _protocol_spec(brain) -> dict:
+    spec = getattr(brain, "protocol_spec", None)
+    return PROTOCOL if spec is None else spec
+
+
+def _presentation_compression(brain) -> float:
+    value = getattr(brain, "protocol_compression", None)
+    if value is None:
+        return float(brain.compression)
+    return float(value)
+
+
+def _rest_compression(brain) -> float:
+    value = getattr(brain, "protocol_rest_compression", None)
+    if value is None:
+        return float(brain.compression)
+    return float(value)
+
+
+def _use_train_clock(brain) -> None:
+    setter = getattr(brain, "use_train_clock", None)
+    if setter is not None:
+        setter()
+
+
+def _use_rest_clock(brain) -> None:
+    setter = getattr(brain, "use_rest_clock", None)
+    if setter is not None:
+        setter()
+
+
+def _release_clock(brain) -> None:
+    release = getattr(brain, "release_clock", None)
+    if release is not None:
+        release()

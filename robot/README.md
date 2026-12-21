@@ -14,7 +14,7 @@ scripts/deploy_fly-memento.sh
 - スケッチを必ず作り直すとき: `--rebuild`
 - 送るファイルとハッシュだけ見るとき: `--dry-run`（SSH しない）
 
-ボード上の置き場所は `~/ArduinoApps/fly-memento`。配置の最初に、`~/ArduinoApps/` の各アプリを `arduino-app-cli app stop` で止め、ラベル `cc.arduino.app.path` のコンテナを消す。fly-car が動いたままでも、fly-memento を起動する前に降りる。`~/fly-memento-data/` の記憶は触らない。`brain/` は `python/brain` に同梱する。アプリだけでは `brain` を import できないためである。Python だけの更新では `.cache` を残し、`app.yaml` か `sketch/` が `~/ArduinoApps/fly-memento/.sketch-hash` と違うとき、または `--rebuild` のときはキャッシュを消してコンパイルする。
+ボード上の置き場所は `~/ArduinoApps/fly-memento`。配置の最初に、`~/ArduinoApps/` の各アプリを `arduino-app-cli app stop` で止め、ラベル `cc.arduino.app.path` のコンテナを消す。fly-car が動いたままでも、fly-memento を起動する前に降りる。`~/fly-memento-data/` の記憶は触らない。`brain/` は `python/brain` に同梱する。アプリだけでは `brain` を import できないためである。nextgen が読む `data/malecns_mb_v1.npz` は `python/data` に置く。Python だけの更新では `.cache` を残し、`app.yaml` か `sketch/` が `~/ArduinoApps/fly-memento/.sketch-hash` と違うとき、または `--rebuild` のときはキャッシュを消してコンパイルする。
 
 手で起動・停止するときは SSH で入る。
 
@@ -42,9 +42,24 @@ scripts/logs_fly-memento.sh
 
 チェックアウトのまま画面だけ見るときは `python3 robot/python/main.py --dry`。このときは `brain/` が `robot/` の隣にある。
 
+## 脳の選択
+
+この枝の実機の既定は膜タグの `nextgen` である。`python/config.py` の `BRAIN_BACKEND` がそれを選ぶ。起動前の `FLY_MEMENTO_BRAIN=v1` か `BRAIN_BACKEND=v1` で初版の縮約脳に戻る。シミュレーションと既存の試験は `make_brain(backend="v1")` のまま初版を使う。
+
+nextgen の脳が受け取るのは感覚、罰、報酬、経過時間だけである。画面の「周」は表示用で、学習の式には渡さない。
+
 ## 時間
 
-圧縮のつまみは `brain/constants.py` の `DEFAULT_COMPRESSION` ひとつである。`python/config.py` の `COMPRESSION` はそれを読む。**標準は 5。1 ロボット秒 = 5 生物分**である。画面の秒数はすべてこの値から出る。生物分を圧縮で割ったものが壁時計である。
+初版の脳では、圧縮のつまみは `brain/constants.py` の `DEFAULT_COMPRESSION` ひとつである。`python/config.py` の `COMPRESSION` はそれを読む。**標準は 5。1 ロボット秒 = 5 生物分**である。画面の秒数はすべてこの値から出る。生物分を圧縮で割ったものが壁時計である。
+
+nextgen では提示と休息で圧縮を分ける。脳の時定数は変えない。
+
+| つまみ | 既定 | 意味 |
+|---|---:|---|
+| `TRAIN_COMPRESSION` | 0.2 | 色の提示中。1 生物分 = 5 実秒。1 分の CS と 12 回の罰を手で出せる |
+| `REST_COMPRESSION` | 5 | 休息と翌日待ち。15 生物分の分散休息は 3 実分 |
+
+`FLY_MEMENTO_TRAIN_COMPRESSION` と `FLY_MEMENTO_REST_COMPRESSION` が上書きする。nextgen の自動手順は CS 1 分、罰 12 回、分散休息 15 分、集中休息 0 分である。
 
 | 生物 | 壁時計（圧縮 5） | 圧縮 1 なら |
 |---|---:|---:|
@@ -69,7 +84,7 @@ scripts/logs_fly-memento.sh
 
 「素朴に戻す」は、この起動のときに生まれたハエへ戻す。読み込んだ別の個体の配線も消える。自動の手順の途中で読むか戻すと、その手順は止まる。
 
-ファイルには KC の配線、S / ARM / LTM、R_S、R_L、R_tag、適格痕跡、振動子、周と休息、疲労 φ、生物時計、罰の回数、報酬の回数、圧縮が入る。版は 1。
+ファイルには KC の配線、S / ARM / LTM、R_S、R_L、R_tag、適格痕跡、振動子、周と休息、疲労 φ、生物時計、罰の回数、報酬の回数、圧縮が入る。初版の版は 1。nextgen の版は 2 で、`backend` は `nextgen`。版か backend が違うファイルは脳を変えずに拒む。
 
 ## 自動の訓練
 

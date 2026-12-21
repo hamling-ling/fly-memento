@@ -98,7 +98,7 @@ tar -C "$root/robot" \
 tar -C "$root" \
   --exclude='__pycache__' \
   --exclude='*.pyc' \
-  -cf "$work/brain.tar" brain
+  -cf "$work/brain.tar" brain data/malecns_mb_v1.npz
 
 robot_listing=$(tar -tf "$work/robot.tar")
 brain_listing=$(tar -tf "$work/brain.tar")
@@ -141,10 +141,15 @@ require_archive "$brain_listing" \
   brain/memory.py \
   brain/constants.py \
   brain/dan.py \
-  brain/wheels.py
+  brain/wheels.py \
+  brain/nextgen/brain.py \
+  brain/nextgen/robot_adapter.py \
+  brain/nextgen/connectome.py \
+  data/malecns_mb_v1.npz
 
 echo "archive robot ok: app.yaml python/ sketch/ assets/"
 echo "archive brain ok: brain/ -> python/brain"
+echo "archive data ok: data/malecns_mb_v1.npz -> python/data"
 echo "sketch hash ${sketch_hash}"
 
 board() {
@@ -182,7 +187,7 @@ else
 fi
 
 echo "copy brain/"
-board "rm -rf ~/${remote}/python/brain"
+board "rm -rf ~/${remote}/python/brain ~/${remote}/python/data"
 if [[ "$dry_run" -eq 1 ]]; then
   echo "dry-run: tar -C ~/${remote}/python -xf brain.tar"
 else

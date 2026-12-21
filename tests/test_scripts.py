@@ -56,6 +56,7 @@ def test_deploy_dry_run_lists_the_app_and_does_not_ssh(tmp_path):
     assert "ssh-called" not in done.stderr
     assert "archive robot ok" in done.stdout
     assert "archive brain ok: brain/ -> python/brain" in done.stdout
+    assert "archive data ok: data/malecns_mb_v1.npz -> python/data" in done.stdout
     assert "ArduinoApps/fly-memento" in done.stdout
     assert "memory dir kept: ~/fly-memento-data/memories" in done.stdout
     assert "stop any running app on arduino@uno-q-1.local" in done.stdout
@@ -75,6 +76,36 @@ def test_deploy_dry_run_lists_the_app_and_does_not_ssh(tmp_path):
     assert re.search(r"sketch hash ([0-9a-f]{64})", done.stdout).group(1) == re.search(
         r"sketch hash ([0-9a-f]{64})", again.stdout
     ).group(1)
+
+
+def test_deploy_brain_archive_includes_the_connectome_file():
+    script = DEPLOY.read_text(encoding="utf-8")
+    assert "data/malecns_mb_v1.npz" in script
+    packed = subprocess.run(
+        [
+            "tar",
+            "-C",
+            str(ROOT),
+            "--exclude=__pycache__",
+            "--exclude=*.pyc",
+            "-cf",
+            "-",
+            "brain",
+            "data/malecns_mb_v1.npz",
+        ],
+        check=True,
+        capture_output=True,
+    )
+    listing = subprocess.run(
+        ["tar", "-tf", "-"],
+        input=packed.stdout,
+        check=True,
+        capture_output=True,
+    )
+    names = listing.stdout.decode().splitlines()
+    assert "data/malecns_mb_v1.npz" in names
+    assert "brain/nextgen/robot_adapter.py" in names
+    assert "brain/nextgen/connectome.py" in names
 
 
 def test_logs_dry_run_names_a_timestamped_file_and_does_not_write_it(tmp_path):

@@ -5,5 +5,6 @@ next model described in ``docs/MEMBRANE_TAG_MODEL.md``.
 """
 
 from brain.nextgen.brain import NextBrain, make_next_brain
+from brain.nextgen.robot_adapter import NextBrainAdapter, make_next_adapter
 
-__all__ = ["NextBrain", "make_next_brain"]
+__all__ = ["NextBrain", "NextBrainAdapter", "make_next_adapter", "make_next_brain"]

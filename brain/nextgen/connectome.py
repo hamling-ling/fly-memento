@@ -7,14 +7,45 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "data" / "malecns_mb_v1.npz"
+DATA_NAME = "malecns_mb_v1.npz"
+
+
+def data_candidates() -> list[Path]:
+    """Checkout ``data/`` and the copies a UNO Q deploy may place beside ``brain/``."""
+    here = Path(__file__).resolve()
+    return [
+        ROOT / "data" / DATA_NAME,
+        here.parents[2] / "data" / DATA_NAME,
+        here.parents[1] / "data" / DATA_NAME,
+        here.parent / "data" / DATA_NAME,
+        Path.cwd() / "data" / DATA_NAME,
+    ]
+
+
+def find_data(path: Path | None = None) -> Path:
+    if path is not None:
+        return Path(path)
+    seen: set[Path] = set()
+    for candidate in data_candidates():
+        resolved = candidate.resolve()
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        if candidate.is_file():
+            return candidate
+    return data_candidates()[0]
+
+
+DATA = find_data()
 
 
 def load_raw(path: Path | None = None) -> dict:
-    path = DATA if path is None else Path(path)
+    path = find_data() if path is None else Path(path)
     if not path.exists():
+        searched = ", ".join(str(item) for item in data_candidates())
         raise FileNotFoundError(
-            f"{path} is missing. Run python3 -m brain.nextgen.extract_malecns"
+            f"{path} is missing. Searched {searched}. "
+            "Run python3 -m brain.nextgen.extract_malecns"
         )
     raw = np.load(path, allow_pickle=True)
     return {key: raw[key] for key in raw.files}

@@ -39,6 +39,8 @@ class Step:
 
 
 class Brain:
+    backend = "v1"
+
     def __init__(
         self,
         seed,
@@ -158,6 +160,12 @@ class Brain:
             return "rest"
         self.begin_cycle()
         return "cycle"
+
+    def mbon_readout(self, pn) -> tuple[float, float, float]:
+        """Three compartment MBON values for one eye, before this step writes memory."""
+        kenyon, _salience = self.mb.kenyon(pn)
+        values = self.mb.mbon(kenyon)
+        return (float(values[0]), float(values[1]), float(values[2]))
 
     def sense(self, pn_left, pn_right, bias=None):
         """Kenyon cells and wheel speeds for this view. Does not advance time.
