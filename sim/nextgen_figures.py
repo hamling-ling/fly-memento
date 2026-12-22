@@ -181,6 +181,61 @@ def main():
     fig.tight_layout()
     fig.savefig(ROOT / "gene_expression_ltm.png", dpi=140)
     plt.close(fig)
+
+    trace = metrics.get("reward_loop_trace")
+    reward = metrics.get("reward")
+    if trace and reward:
+        fig, axes = plt.subplots(1, 2, figsize=(8.6, 3.5))
+        closed = trace["closed"]
+        cut = trace["loop_cut"]
+        axes[0].plot(
+            [r["minute"] for r in closed],
+            [r["pam"] for r in closed],
+            color="#1f4e79",
+            label="閉ループの PAM",
+        )
+        axes[0].plot(
+            [r["minute"] for r in cut],
+            [r["pam"] for r in cut],
+            color="#a33b32",
+            label="戻しを切った PAM",
+        )
+        axes[0].plot(
+            [r["minute"] for r in closed],
+            [r["mbon_a1"] for r in closed],
+            color="#1f4e79",
+            ls="--",
+            label="閉ループの MBON-α1",
+        )
+        axes[0].axhline(0.05, color="gray", ls=":", lw=0.8)
+        axes[0].axvline(reward["pam_duration_min"], color="#1f4e79", ls=":", lw=0.8)
+        axes[0].set_xlabel("報酬後の時間（分）")
+        axes[0].set_ylabel("活動")
+        axes[0].set_xlim(0, 180)
+        axes[0].set_title("報酬後の PAM と MBON-α1")
+        axes[0].legend(frameon=False, fontsize=7)
+
+        labels = ["閉ループ\n67分", "戻しを切断", "合成阻害"]
+        approach = [
+            reward["approach_red_late"],
+            reward["loop_cut_approach_red_late"],
+            reward["cxm_approach_red_late"],
+        ]
+        ltm = [
+            reward["LTM_pam_late"],
+            reward["loop_cut_LTM_pam_late"],
+            reward["cxm_LTM_pam_late"],
+        ]
+        x = np.arange(len(labels))
+        axes[1].bar(x - 0.18, approach, 0.36, label="赤の接近・24時間", color="#2e7d4f")
+        axes[1].bar(x + 0.18, ltm, 0.36, label="PAM側の長期成分", color="#1f4e79")
+        axes[1].set_xticks(x, labels)
+        axes[1].set_ylabel("24時間の値")
+        axes[1].set_title("報酬記憶の対照")
+        axes[1].legend(frameon=False, fontsize=7)
+        fig.tight_layout()
+        fig.savefig(ROOT / "pam_mbon_loop.png", dpi=140)
+        plt.close(fig)
     print("figures written", ROOT)
 
 

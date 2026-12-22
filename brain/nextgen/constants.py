@@ -138,10 +138,20 @@ BETA_PAM = 2.2  # reward drives supply more strongly; single-trial LTM
 # appetitive LTM. The gain is an assumption. When dan_pam returns to 0,
 # the maintenance term vanishes and the tag decays with tau_tag.
 K_MAINT = 0.08
-K_PAM_FB = 1.5
-# Reward PAM activity is held on the same few-hour scale as the protein rise,
-# so a single reward can still overlap the delayed supply. Assumption.
-PAM_SUSTAIN_MIN = 180.0
+# Continuous PAM maintenance of the cell-wide supply trace w.
+# Same logistic form as tag maintenance. Zero when dan_pam is 0.
+K_W_PAM = 3.0
+# Closed PAM--MBON-alpha1 loop. Intrinsic PAM decay is short. The
+# recurrent bout ends because a slow adaptation, loaded while PAM is
+# high, removes the MBON-to-PAM feedback. Gains and the adaptation
+# time were set on the reward trajectory only. Punishment time
+# constants were not retuned.
+TAU_PAM_MIN = 2.0
+TAU_MBON_A1_MIN = 4.0
+TAU_LOOP_ADAPT_MIN = 55.0
+TAU_LOOP_RECOVER_MIN = 24.0 * 60.0
+K_MBON_TO_PAM = 6.0
+K_PAM_TO_MBON = 1.0
 PAM_PULSE = 2.4
 SHOCK_DRIVE = 1.5
 B_PHI = 0.80
@@ -150,7 +160,8 @@ ALPHA_PHI = 1.20
 # Plaçais et al. 2012 were often non-oscillatory, not fully silent.
 OSC_FLOOR = 0.15
 # Supply gain. Set once so five spaced cycles drive CREB across threshold
-# while one cycle stays near it. Not retuned per protocol.
+# while one cycle stays near it. Frozen after that. Not retuned for massed
+# training, seeds 1-4, cycloheximide, or wiring controls.
 K_W = 6.0
 THETA_W = 0.08  # half-saturation of the bounded supply drive. Assumption.
 
