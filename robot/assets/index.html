@@ -334,8 +334,13 @@ function refresh() {
     }
     document.getElementById("cyc").textContent = cyc;
     cycle.textContent = s.cycle === "cycle" ? "周を終えて休む" : "周を始める";
-    document.getElementById("mem").textContent =
-      "S " + s.S.toFixed(3) + "   ARM " + s.ARM.toFixed(3) + "   LTM " + s.LTM.toFixed(3);
+    let mem = "S " + s.S.toFixed(3) + "   ARM " + s.ARM.toFixed(3) + "   LTM " + s.LTM.toFixed(3);
+    if (s.backend === "nextgen") {
+      mem += "   tag " + Number(s.tag || 0).toFixed(3) +
+        "   CREB " + Number(s.creb || 0).toFixed(3) +
+        "   protein " + Number(s.protein || 0).toFixed(3);
+    }
+    document.getElementById("mem").textContent = mem;
     document.getElementById("pam").textContent =
       "R_S " + Number(s.R_S).toFixed(3) + "   R_L " + Number(s.R_L).toFixed(3);
     const avoid = s.avoid || [0, 0];
@@ -364,7 +369,11 @@ function refresh() {
     const hours = s.bio_min / 60;
     document.getElementById("time").textContent =
       "ロボット " + Math.round(s.robot_s) + " 秒  /  生物 " + hours.toFixed(2) +
-      " 時間  /  圧縮 " + s.compression;
+      " 時間  /  圧縮 " + s.compression +
+      (s.backend === "nextgen"
+        ? "（提示 " + Number(s.train_compression || s.compression).toFixed(2) +
+          "、休息 " + Number(s.rest_compression || s.compression).toFixed(2) + "）"
+        : "");
     if (document.activeElement !== eps) eps.checked = s.eps;
     if (document.activeElement !== osc) osc.checked = s.osc;
 

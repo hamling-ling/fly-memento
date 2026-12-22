@@ -14,6 +14,14 @@ def _env_float(name: str, default: float) -> float:
     return float(raw)
 
 
+def _env_str(name: str, default: str) -> str:
+    """``default`` when ``name`` is unset or blank. Otherwise the stripped text."""
+    raw = os.environ.get(name)
+    if raw is None or raw.strip() == "":
+        return str(default)
+    return raw.strip()
+
+
 def _env_bool(name: str, default: bool) -> bool:
     """``default`` when ``name`` is unset or blank. Otherwise a flag.
 
@@ -39,6 +47,20 @@ from brain.constants import CHASSIS_WHEELBASE_M as WHEELBASE_M
 # 5 → 24 h is 4.8 min, and the oscillator is scaled so the biological
 # trajectory matches compression 1.
 from brain.constants import DEFAULT_COMPRESSION as COMPRESSION
+
+# Robot brain. ``nextgen`` is the membrane-tag mushroom body. ``v1`` keeps
+# the first reduced model. FLY_MEMENTO_BRAIN or BRAIN_BACKEND selects it
+# at startup. The first model stays importable as make_brain(backend="v1").
+BRAIN_BACKEND = _env_str("FLY_MEMENTO_BRAIN", _env_str("BRAIN_BACKEND", "nextgen")).lower()
+
+# Nextgen live training is slower than rest so a 1-minute CS can be shown
+# by hand. 0.2 biological minutes per real second → 1 bio min = 5 real s,
+# long enough to present a card and deliver 12 shocks. Rest stays at 5 so
+# a 15-minute spaced interval is 3 real minutes. These knobs do not change
+# NextBrain time constants. FLY_MEMENTO_TRAIN_COMPRESSION and
+# FLY_MEMENTO_REST_COMPRESSION override them.
+TRAIN_COMPRESSION = _env_float("FLY_MEMENTO_TRAIN_COMPRESSION", 0.2)
+REST_COMPRESSION = _env_float("FLY_MEMENTO_REST_COMPRESSION", 5.0)
 
 # Picture left is the robot's right when this is True.
 MIRROR = False

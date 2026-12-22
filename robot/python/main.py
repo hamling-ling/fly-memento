@@ -30,13 +30,16 @@ bootstrap.install()
 import numpy as np
 
 import config
-from brain.brain import make_brain
+from brain import make_brain
 from brain.wheels import drive_name, update_avoid_spin, wheel_speeds
 from colors import FRACTION_FLOOR, Eyes
 from config import (
+    BRAIN_BACKEND,
     COLOR_GAIN,
     COMPRESSION,
     COUNT_S,
+    REST_COMPRESSION,
+    TRAIN_COMPRESSION,
     DETAIL_S,
     EXPLORE_BIAS,
     LOG_S,
@@ -61,9 +64,18 @@ _DARK = np.zeros(9, np.float32)
 
 def _mbon_triple(brain, pn) -> tuple[float, float, float]:
     """Compartment readout for one eye, before this step writes memory."""
-    kenyon, _salience = brain.mb.kenyon(pn)
-    values = brain.mb.mbon(kenyon)
-    return (float(values[0]), float(values[1]), float(values[2]))
+    return brain.mbon_readout(pn)
+
+
+def _open_brain():
+    if BRAIN_BACKEND in {"nextgen", "next", "membrane"}:
+        return make_brain(
+            0,
+            backend="nextgen",
+            train_compression=TRAIN_COMPRESSION,
+            rest_compression=REST_COMPRESSION,
+        )
+    return make_brain(0, backend="v1", compression=COMPRESSION)
 
 
 def wheel_command(pn_left, pn_right, step, stored_spin):
@@ -173,7 +185,7 @@ def run(
     the page was built with (the ``FLY_MEMENTO_LOOMING_ENABLED`` default).
     """
     clock = time if clock is None else clock
-    brain = make_brain(0, compression=COMPRESSION) if brain is None else brain
+    brain = _open_brain() if brain is None else brain
     eyes = Eyes(mirror=MIRROR, gain=COLOR_GAIN) if eyes is None else eyes
     if motors is None:
         motors = open_motors(dry=dry or _dry_requested())

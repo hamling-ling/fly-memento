@@ -238,6 +238,8 @@ u_R = k_{\mathrm{app}}\beta_L(1-\alpha_L) - k_{\mathrm{av}}\alpha_L + k_{\mathrm
 
 実機では、圧縮されたモデルの時間（適格痕跡や不応期）と、実時間（カメラ更新 0.10 秒、迫りの後退 $`T_{\mathrm{ret}}=0.5`$ 秒）の 2 つの時間軸が併走する。2 つの時間軸は、実機の挙動を読むときに分けておく。車輪の速度は実時間のままである。
 
+この枝の実機の既定の脳は `brain/nextgen` の膜タグ模型である。`robot/python/config.py` の `BRAIN_BACKEND` が `nextgen` で、`FLY_MEMENTO_BRAIN=v1` で初版の縮約脳に戻せる。nextgen の提示中の圧縮は `TRAIN_COMPRESSION`（既定 0.2、1 生物分 = 5 実秒）で、休息と翌日待ちは `REST_COMPRESSION`（既定 5）である。脳の時定数は変えない。カメラの PN 符号は眼ごとに色相と明るさへ直し、粗いビンに量子化してから `NextBrain` に渡す。周の表示は画面用で、学習の式には渡さない。報酬後の PAM 持続は閉じた MBON-α1 ループで決まり、生物時間ではおよそ 67 分、休息の圧縮 5 では実時間およそ 13 秒である。
+
 ## 8. 文献
 
 Ache, J. M., Polsky, J., Alghailani, S., et al. (2019). Neural basis for looming size and velocity encoding in the Drosophila giant fiber escape pathway. Current Biology, 29(6), 1073–1081.e4. https://doi.org/10.1016/j.cub.2019.01.079
