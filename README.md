@@ -112,7 +112,7 @@ python3 robot/python/main.py --dry
 - センサは理想化している。カメラの赤と青は、アリーナのランプの代理であり、同じ強度にはなっていない。`COLOR_GAIN` は仮のつまみである。色の門は fly-car がこのカメラで合わせたもので、赤は色相 322° 以上（色相 0° は赤の紙ではない）。
 - 数値はモデルの中の話で、ハエで測った記憶量ではない。
 
-式をコードに合わせて書いたものは [docs/MODEL.md](docs/MODEL.md)。設計の対応表、計算量（1 ステップ 11358 flop、状態の予算 5688 B、生きた状態 5616 B、50 Hz で M33 の 1% 未満）、ハードウェアの割り当ては [docs/DESIGN.md](docs/DESIGN.md)。研究ログは [docs/SUMMARY.md](docs/SUMMARY.md)。ポスターは [docs/poster/poncho_e.html](docs/poster/poncho_e.html)。現在のモデルの次に探索する膜電位とタグ固定化の設計案は [docs/MEMBRANE_TAG_DESIGN.md](docs/MEMBRANE_TAG_DESIGN.md)。
+式をコードに合わせて書いたものは [docs/MODEL.md](docs/MODEL.md)。設計の対応表、計算量（1 ステップ 11358 flop、状態の予算 5688 B、生きた状態 5616 B、50 Hz で M33 の 1% 未満）、ハードウェアの割り当ては [docs/DESIGN.md](docs/DESIGN.md)。研究ログは [docs/SUMMARY.md](docs/SUMMARY.md)。ポスターは [docs/poster/poncho_e.html](docs/poster/poncho_e.html)。現在のモデルの次に探索する膜電位とタグ固定化の設計案は [docs/MEMBRANE_TAG_DESIGN.md](docs/MEMBRANE_TAG_DESIGN.md)。その方針で試作した次期モデルは [docs/MEMBRANE_TAG_MODEL.md](docs/MEMBRANE_TAG_MODEL.md)。
 
 ## ライセンス
 
