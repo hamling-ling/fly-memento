@@ -23,7 +23,7 @@ from brain.snapshot import APP_NAME, SnapshotError
 from brain.wheels import update_avoid_spin, wheel_speeds
 
 BACKEND = "nextgen"
-SNAPSHOT_VERSION = 2
+SNAPSHOT_VERSION = 3
 HUE_BIN_DEG = 15.0
 BRIGHTNESS_BIN = 0.10
 BRIGHTNESS_FLOOR = 0.05
@@ -538,6 +538,9 @@ class NextBrainAdapter:
             "frac_active": traces["frac_active"],
             "train_compression": self.train_compression,
             "rest_compression": self.rest_compression,
+            "pam": float(self.core.pam),
+            "mbon_a1": float(self.core.mbon_a1),
+            "pam_adapt": float(self.core.pam_adapt),
         }
 
     def _schedule(self) -> dict:
@@ -595,6 +598,10 @@ class NextBrainAdapter:
             "t_bio": float(self.core.t_bio),
             "us_ext": float(self.core.us_ext),
             "pam": float(self.core.pam),
+            "mbon_a1": float(self.core.mbon_a1),
+            "pam_adapt": float(self.core.pam_adapt),
+            "loop_feedback": bool(self.core.loop_feedback),
+            "loop_adapt_min": float(self.core.loop_adapt_min),
             "shock_pending": bool(self.shock_pending),
             "reward_pending": bool(self.reward_pending),
             "last_shock": float(self.last_shock),
@@ -668,6 +675,10 @@ def parse_snapshot(payload, brain: NextBrainAdapter) -> dict:
         "t_bio": _finite(payload, "t_bio"),
         "us_ext": _finite(payload, "us_ext"),
         "pam": _finite(payload, "pam"),
+        "mbon_a1": _finite(payload, "mbon_a1"),
+        "pam_adapt": _finite(payload, "pam_adapt"),
+        "loop_feedback": bool(payload.get("loop_feedback", True)),
+        "loop_adapt_min": _finite(payload, "loop_adapt_min"),
         "shock_pending": bool(payload.get("shock_pending", False)),
         "reward_pending": bool(payload.get("reward_pending", False)),
         "last_shock": _finite(payload, "last_shock"),
@@ -722,6 +733,10 @@ def apply_snapshot(brain: NextBrainAdapter, parsed: dict) -> None:
     brain.core.t_bio = float(parsed["t_bio"])
     brain.core.us_ext = float(parsed["us_ext"])
     brain.core.pam = float(parsed["pam"])
+    brain.core.mbon_a1 = float(parsed["mbon_a1"])
+    brain.core.pam_adapt = float(parsed["pam_adapt"])
+    brain.core.loop_feedback = bool(parsed["loop_feedback"])
+    brain.core.loop_adapt_min = float(parsed["loop_adapt_min"])
     brain.shock_pending = bool(parsed["shock_pending"])
     brain.reward_pending = bool(parsed["reward_pending"])
     brain.last_shock = float(parsed["last_shock"])

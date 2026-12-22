@@ -158,11 +158,15 @@ def test_status_snapshot_restore_and_reset():
         "wheels",
         "timings",
         "note",
+        "pam",
+        "mbon_a1",
+        "pam_adapt",
     ):
         assert key in status
     assert status["backend"] == "nextgen"
     assert status["shocks"] == 1
     payload = json.loads(json.dumps(brain.snapshot()))
+    assert payload["version"] == 3
     other = _adapter()
     other.restore(payload)
     assert other.n_shocks == 1
@@ -173,6 +177,9 @@ def test_status_snapshot_restore_and_reset():
     other.reset_naive()
     assert other.n_shocks == 0
     assert float(other.core.mol.S.sum()) == 0.0
+    assert other.core.pam == 0.0
+    assert other.core.mbon_a1 == 0.0
+    assert other.core.pam_adapt == 0.0
     v1 = make_v1_brain(1, compression=5.0)
     with pytest.raises(SnapshotError):
         brain.restore(v1.snapshot())
@@ -245,6 +252,60 @@ def test_nextgen_protocol_uses_one_minute_cs_and_dual_compression():
     # v1 plans stay on the historical 20-minute presentations.
     classic = phase_plan("spaced", 5, 5.0)
     assert classic[0][1] == pytest.approx(20.0 / 5.0)
+
+
+def test_closed_pam_loop_follows_biological_time_under_robot_compression():
+    brain = make_brain(0, backend="nextgen", train_compression=0.2, rest_compression=5.0)
+    red = _red()
+    dark = _dark()
+    brain.request_reward()
+    # 1 biological minute of the rewarded colour at train compression 0.2
+    # is 5 real seconds.
+    for _ in range(int(round(5.0 / 0.02))):
+        brain.step(red, red, 0.02, bias=0.0)
+    assert brain.n_rewards == 1
+    assert brain.compression == pytest.approx(0.2)
+    assert brain.core.pam > 0.2
+    assert brain.core.mbon_a1 > 0.0
+    held = json.loads(json.dumps(brain.snapshot()))
+    twin = make_brain(0, backend="nextgen", train_compression=0.2, rest_compression=5.0)
+    twin.restore(held)
+    assert twin.core.pam == pytest.approx(brain.core.pam)
+    assert twin.core.mbon_a1 == pytest.approx(brain.core.mbon_a1)
+    assert twin.core.pam_adapt == pytest.approx(brain.core.pam_adapt)
+
+    bio_after_cs = brain.bio_min
+    robot_after_cs = brain.t
+    # 20 biological minutes of darkness at rest compression 5 is 4 real seconds.
+    for _ in range(int(round(4.0 / 0.02))):
+        brain.step(dark, dark, 0.02, bias=0.0)
+        twin.step(dark, dark, 0.02, bias=0.0)
+    assert brain.compression == pytest.approx(5.0)
+    assert brain.bio_min - bio_after_cs == pytest.approx(20.0, abs=0.05)
+    assert brain.t - robot_after_cs == pytest.approx(4.0, abs=0.05)
+    assert brain.core.pam > 0.2
+    assert twin.core.pam == pytest.approx(brain.core.pam)
+    assert twin.core.mbon_a1 == pytest.approx(brain.core.mbon_a1)
+    assert twin.core.pam_adapt == pytest.approx(brain.core.pam_adapt)
+
+    waited = 20.0
+    while brain.core.pam > 0.05 and waited < 180.0:
+        for _ in range(int(round(1.0 / 0.02))):
+            brain.step(dark, dark, 0.02, bias=0.0)
+        waited += 5.0
+    assert brain.core.pam <= 0.05
+    assert 40.0 <= waited <= 90.0
+    # At rest compression 5, that 40–90 biological-minute bout is 8–18 real seconds.
+    assert 8.0 <= waited / 5.0 <= 18.0
+
+    stale = dict(held)
+    stale["version"] = 2
+    with pytest.raises(SnapshotError, match="版"):
+        brain.restore(stale)
+    brain.reset_naive()
+    assert brain.core.pam == 0.0
+    assert brain.core.mbon_a1 == 0.0
+    assert brain.core.pam_adapt == 0.0
 
 
 def test_v1_robot_interface_still_exposes_mbon_readout():
