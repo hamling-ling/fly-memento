@@ -1,0 +1,238 @@
+"""Front end, tagless synapses, and MBON readout."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from brain.tagless import constants as C
+from brain.tagless.coding import KenyonCode
+from brain.tagless.ode import Params, approach_from_total, avoidance_from_total, baseline_params, improved_params
+
+
+class TaglessBrain:
+    """Reduced mushroom body with tagless S x P memory.
+
+    Punishment writes three identical compartments because the connection
+    uses one DAN pulse for every compartment. Reward uses one PAM synapse
+    per Kenyon cell and one shared D/U/h loop.
+    """
+
+    def __init__(self, seed: int = 0, params: Params | None = None, improved: bool = False):
+        self.seed = int(seed)
+        self.code = KenyonCode(seed)
+        if params is None:
+            params = improved_params() if improved else baseline_params()
+        self.params = params
+        n = C.N_KC
+        self.S = np.zeros((C.N_COMPARTMENTS, n), np.float64)
+        self.A = np.zeros((C.N_COMPARTMENTS, n), np.float64)
+        self.L = np.zeros((C.N_COMPARTMENTS, n), np.float64)
+        self.Mlat = np.zeros((C.N_COMPARTMENTS, n), np.float64)
+        self.Mtm = np.zeros((C.N_COMPARTMENTS, n), np.float64)
+        self.E = np.zeros(n, np.float64)
+        self.PKA = np.zeros(n, np.float64)
+        self.C = np.zeros(n, np.float64)
+        self.Q = np.zeros(n, np.float64)
+        self.P = np.zeros(n, np.float64)
+        self.R_S = np.zeros(n, np.float64)
+        self.R_A = np.zeros(n, np.float64)
+        self.R_L = np.zeros(n, np.float64)
+        self.R_Mlat = np.zeros(n, np.float64)
+        self.R_Mtm = np.zeros(n, np.float64)
+        self.R_E = np.zeros(n, np.float64)
+        self.R_PKA = np.zeros(n, np.float64)
+        self.R_C = np.zeros(n, np.float64)
+        self.R_Q = np.zeros(n, np.float64)
+        self.R_P = np.zeros(n, np.float64)
+        self.D = 0.0
+        self.U = 0.0
+        self.h = 0.0
+        self.t = 0.0
+        self.kenyon = np.zeros(n, np.float32)
+        self.eligibility = np.zeros(n, np.float64)
+        self.block_d = False
+
+    def sense(self, hue, brightness=0.5) -> np.ndarray:
+        self.kenyon = self.code.kenyon(hue, brightness)
+        return self.kenyon
+
+    def set_protein_synthesis(self, on: bool) -> None:
+        self.params = self.params.copy(protein_synthesis=bool(on))
+        if not on:
+            self.P[:] = 0.0
+            self.R_P[:] = 0.0
+
+    def advance(self, minutes: float, punish: bool = False, reward: bool = False, eligibility: bool = False, dt: float = C.DT_MIN) -> None:
+        remaining = float(minutes)
+        while remaining > 1e-12:
+            step = dt if remaining > dt else remaining
+            self._step(step, punish=punish, reward=reward, eligibility=eligibility)
+            remaining -= step
+
+    def hold(self, hours: float) -> None:
+        self.sense(None, 0.0)
+        self.advance(hours * 60.0, punish=False, reward=False)
+
+    def _step(self, dt: float, punish: bool, reward: bool, eligibility: bool) -> None:
+        p = self.params
+        kc = self.kenyon.astype(np.float64)
+        if eligibility:
+            decay = np.exp(-dt / C.TAU_E_ROBOT)
+            self.eligibility = self.eligibility * decay + (1.0 - decay) * kc
+            drive_kc = self.eligibility
+        else:
+            drive_kc = kc
+
+        if reward:
+            cs = drive_kc  # DAN_PAM = 1 during the rewarded presentation
+            if self.block_d:
+                self.D = 0.0
+            else:
+                hill = (self.U * self.U) / (self.U * self.U + p.theta * p.theta)
+                # One shared loop. During a full colour presentation the
+                # winner cells are 1, so their mean coincidence is the CS.
+                active = kc > 0
+                cs_loop = float(cs[active].mean()) if np.any(active) else 0.0
+                dD = (-self.D + 5.0 * cs_loop + p.g * hill * (1.0 - self.D) - p.a_h * self.h) / 5.0
+                self.D = max(0.0, self.D + dt * dD)
+            self.U = max(0.0, self.U + dt * ((-self.U + self.D) / 10.0))
+            self.h = max(0.0, self.h + dt * (self.D / p.tau_h - self.h / p.h_decay))
+            maint = p.kappa_m * self.D * (self.R_S / (self.R_S + p.s_half))
+            self.R_S = np.maximum(0.0, self.R_S + dt * (-self.R_S / p.tau_S + cs + maint))
+            self._supply(dt, self.R_S, reward=True)
+            self._synapse(dt, self.R_S, self.R_A, self.R_L, self.R_Mlat, self.R_Mtm, self.R_E, self.R_P, reward=True)
+        elif punish:
+            cs = drive_kc  # DAN = 1, KC is 0/1, so cs = KC x DAN
+            # Three compartments see the same DAN in this connection.
+            for c in range(C.N_COMPARTMENTS):
+                self.S[c] = np.maximum(0.0, self.S[c] + dt * (-self.S[c] / p.tau_S + cs))
+                if p.use_mtm:
+                    self.Mtm[c] = np.maximum(0.0, self.Mtm[c] + dt * ((self.S[c] - self.Mtm[c]) / p.tau_M))
+            s_drive = self.S.mean(axis=0)
+            self._supply(dt, s_drive, reward=False)
+            for c in range(C.N_COMPARTMENTS):
+                self._synapse_comp(dt, c)
+        else:
+            # Rest: decay only. Eligibility continues if the robot trace is on.
+            if eligibility:
+                decay = np.exp(-dt / C.TAU_E_ROBOT)
+                self.eligibility = self.eligibility * decay
+            for c in range(C.N_COMPARTMENTS):
+                self.S[c] = np.maximum(0.0, self.S[c] + dt * (-self.S[c] / p.tau_S))
+                if p.use_mtm:
+                    self.Mtm[c] = np.maximum(0.0, self.Mtm[c] + dt * ((self.S[c] - self.Mtm[c]) / p.tau_M))
+            s_drive = self.S.mean(axis=0)
+            self._supply(dt, s_drive, reward=False)
+            for c in range(C.N_COMPARTMENTS):
+                self._synapse_comp(dt, c)
+            # Reward traces also decay at rest, and the loop can continue.
+            if self.block_d:
+                self.D = 0.0
+            else:
+                hill = (self.U * self.U) / (self.U * self.U + p.theta * p.theta)
+                dD = (-self.D + p.g * hill * (1.0 - self.D) - p.a_h * self.h) / 5.0
+                self.D = max(0.0, self.D + dt * dD)
+            self.U = max(0.0, self.U + dt * ((-self.U + self.D) / 10.0))
+            self.h = max(0.0, self.h + dt * (self.D / p.tau_h - self.h / p.h_decay))
+            maint = p.kappa_m * self.D * (self.R_S / (self.R_S + p.s_half))
+            self.R_S = np.maximum(0.0, self.R_S + dt * (-self.R_S / p.tau_S + maint))
+            self._supply(dt, self.R_S, reward=True)
+            self._synapse(dt, self.R_S, self.R_A, self.R_L, self.R_Mlat, self.R_Mtm, self.R_E, self.R_P, reward=True)
+        self.t += dt
+
+    def _supply(self, dt, s_drive, reward: bool) -> None:
+        p = self.params
+        if reward:
+            PKA, Cvar, Q, P = self.R_PKA, self.R_C, self.R_Q, self.R_P
+        else:
+            PKA, Cvar, Q, P = self.PKA, self.C, self.Q, self.P
+        PKA += dt * (-PKA / p.tau_PKA + p.k_pka * s_drive * (1.0 - PKA))
+        np.clip(PKA, 0.0, 1.0, out=PKA)
+        Cvar += dt * (-Cvar / p.tau_C + p.k_C * PKA * (1.0 - Cvar))
+        np.clip(Cvar, 0.0, 1.0, out=Cvar)
+        Q += dt * ((Cvar - Q) / p.tau_Q)
+        np.maximum(Q, 0.0, out=Q)
+        if p.protein_synthesis:
+            P += dt * (-P / p.tau_P + Q / p.tau_P)
+            np.maximum(P, 0.0, out=P)
+        else:
+            P[:] = 0.0
+
+    def _synapse_comp(self, dt, c) -> None:
+        p = self.params
+        trigger = self.P
+        if p.tau_E is not None:
+            self.E = np.maximum(0.0, self.E + dt * ((self.P - self.E) / p.tau_E))
+            trigger = self.E
+        self.A[c] = np.maximum(
+            0.0,
+            self.A[c] + dt * (-self.A[c] / p.tau_A + p.k_A * self.S[c] - p.k_x * trigger * self.A[c]),
+        )
+        if p.tau_mature is None:
+            self.L[c] = np.maximum(0.0, self.L[c] + dt * (-self.L[c] / p.tau_L + p.k_L * self.S[c] * self.P))
+        else:
+            captured = p.k_L * self.S[c] * self.P
+            self.Mlat[c] = np.maximum(
+                0.0,
+                self.Mlat[c] + dt * (-self.Mlat[c] / p.tau_L + captured - self.Mlat[c] / p.tau_mature),
+            )
+            self.L[c] = np.maximum(0.0, self.L[c] + dt * (-self.L[c] / p.tau_L + self.Mlat[c] / p.tau_mature))
+
+    def _synapse(self, dt, S, A, L, Mlat, Mtm, E, P, reward: bool) -> None:
+        p = self.params
+        if p.use_mtm:
+            Mtm += dt * ((S - Mtm) / p.tau_M)
+            np.maximum(Mtm, 0.0, out=Mtm)
+        trigger = P
+        if p.tau_E is not None:
+            E += dt * ((P - E) / p.tau_E)
+            np.maximum(E, 0.0, out=E)
+            trigger = E
+        A += dt * (-A / p.tau_A + p.k_A * S - p.k_x * trigger * A)
+        np.maximum(A, 0.0, out=A)
+        if p.tau_mature is None:
+            L += dt * (-L / p.tau_L + p.k_L * S * P)
+            np.maximum(L, 0.0, out=L)
+        else:
+            captured = p.k_L * S * P
+            Mlat += dt * (-Mlat / p.tau_L + captured - Mlat / p.tau_mature)
+            np.maximum(Mlat, 0.0, out=Mlat)
+            L += dt * (-L / p.tau_L + Mlat / p.tau_mature)
+            np.maximum(L, 0.0, out=L)
+
+    def _punish_total(self, mask) -> np.ndarray:
+        mid = self.Mtm if self.params.use_mtm else 0.0
+        total = self.S + mid + self.A + self.L
+        return total[:, mask]
+
+    def readout(self, hue, brightness=0.5) -> dict:
+        kc = self.sense(hue, brightness)
+        mask = kc > 0
+        if not np.any(mask):
+            return {"avoid": 0.0, "approach": 0.0, "A": 0.0, "L": 0.0, "S": 0.0, "Mtm": 0.0, "total": 0.0}
+        totals = self._punish_total(mask)
+        # Mean over active cells, then equal compartment weights via GAINS.
+        mean_c = totals.mean(axis=1)
+        avoid = 0.0
+        for g, tot in zip(C.GAINS, mean_c):
+            avoid += float(g) * avoidance_from_total(float(tot))
+        mid = self.R_Mtm if self.params.use_mtm else 0.0
+        rtot = self.R_S + mid + self.R_A + self.R_L
+        approach = approach_from_total(float(rtot[mask].mean()))
+        return {
+            "avoid": float(avoid),
+            "approach": float(approach),
+            "S": float(self.S[:, mask].mean()),
+            "Mtm": float(self.Mtm[:, mask].mean()),
+            "A": float(self.A[:, mask].mean()),
+            "L": float(self.L[:, mask].mean()),
+            "total": float(totals.mean()),
+            "R_A": float(self.R_A[mask].mean()),
+            "R_L": float(self.R_L[mask].mean()),
+            "R_total": float(rtot[mask].mean()),
+            "n_active": int(mask.sum()),
+        }
+
+
+def make_tagless_brain(seed=0, improved=False) -> TaglessBrain:
+    return TaglessBrain(seed=seed, improved=improved)
