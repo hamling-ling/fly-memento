@@ -105,6 +105,18 @@ def test_reward_block_early_hurts_and_late_block_does_not():
     assert 60.0 <= reward["plateau_end"] <= 360.0
 
 
+def test_hill_coefficient_one_matches_hyperbolic_readout():
+    for x in (0.0, 0.2, 1.0, 3.0):
+        assert abs(depression_fraction(x, "hill", 1.2) - depression_fraction(x, "hilln", 1.2, 1.0)) < 1e-12
+    # n>1 suppresses a small sum more than n=1, relative to a larger sum.
+    small_1 = depression_fraction(0.3, "hilln", 1.0, 1.0)
+    large_1 = depression_fraction(1.2, "hilln", 1.0, 1.0)
+    small_2 = depression_fraction(0.3, "hilln", 1.0, 2.0)
+    large_2 = depression_fraction(1.2, "hilln", 1.0, 2.0)
+    assert small_2 / large_2 < small_1 / large_1
+    assert avoidance_from_total(4.0, "hilln", 1.0, 2.0) < 0.8
+
+
 def test_smooth_readout_approaches_ceiling_without_reaching_it():
     assert depression_fraction(1.0, "clip") == 1.0
     hill = depression_fraction(1.0, "hill", 1.0)

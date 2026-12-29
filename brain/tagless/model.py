@@ -201,10 +201,14 @@ class TaglessBrain:
         mean_c = totals.mean(axis=1)
         avoid = 0.0
         for g, tot in zip(C.GAINS, mean_c):
-            avoid += float(g) * avoidance_from_total(float(tot), self.params.readout, self.params.readout_K)
+            avoid += float(g) * avoidance_from_total(
+                float(tot), self.params.readout, self.params.readout_K, self.params.readout_n
+            )
         mid = self.R_Mtm if self.params.use_mtm else 0.0
         rtot = self.R_S + mid + self.R_A + self.R_L
-        approach = approach_from_total(float(rtot[mask].mean()), self.params.readout, self.params.readout_K)
+        approach = approach_from_total(
+            float(rtot[mask].mean()), self.params.readout, self.params.readout_K, self.params.readout_n
+        )
         return {
             "avoid": float(avoid),
             "approach": float(approach),
