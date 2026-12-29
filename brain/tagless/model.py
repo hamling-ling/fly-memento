@@ -6,7 +6,7 @@ import numpy as np
 
 from brain.tagless import constants as C
 from brain.tagless.coding import KenyonCode
-from brain.tagless.ode import Params, approach_from_total, avoidance_from_total, baseline_params, improved_params
+from brain.tagless.ode import Params, approach_from_total, avoidance_from_total, baseline_params, scheme_params
 
 
 class TaglessBrain:
@@ -21,7 +21,7 @@ class TaglessBrain:
         self.seed = int(seed)
         self.code = KenyonCode(seed)
         if params is None:
-            params = improved_params() if improved else baseline_params()
+            params = scheme_params() if improved else baseline_params()
         self.params = params
         n = C.N_KC
         self.S = np.zeros((C.N_COMPARTMENTS, n), np.float64)
@@ -31,6 +31,7 @@ class TaglessBrain:
         self.Mtm = np.zeros((C.N_COMPARTMENTS, n), np.float64)
         self.E = np.zeros(n, np.float64)
         self.PKA = np.zeros(n, np.float64)
+        self.X = np.zeros(n, np.float64)
         self.C = np.zeros(n, np.float64)
         self.Q = np.zeros(n, np.float64)
         self.P = np.zeros(n, np.float64)
@@ -41,6 +42,7 @@ class TaglessBrain:
         self.R_Mtm = np.zeros(n, np.float64)
         self.R_E = np.zeros(n, np.float64)
         self.R_PKA = np.zeros(n, np.float64)
+        self.R_X = np.zeros(n, np.float64)
         self.R_C = np.zeros(n, np.float64)
         self.R_Q = np.zeros(n, np.float64)
         self.R_P = np.zeros(n, np.float64)
@@ -99,17 +101,20 @@ class TaglessBrain:
             self.h = max(0.0, self.h + dt * (self.D / p.tau_h - self.h / p.h_decay))
             maint = p.kappa_m * self.D * (self.R_S / (self.R_S + p.s_half))
             self.R_S = np.maximum(0.0, self.R_S + dt * (-self.R_S / p.tau_S + cs + maint))
-            self._supply(dt, self.R_S, reward=True)
-            self._synapse(dt, self.R_S, self.R_A, self.R_L, self.R_Mlat, self.R_Mtm, self.R_E, self.R_P, reward=True)
+            if p.use_mtm:
+                self.R_Mtm = np.maximum(0.0, self.R_Mtm + dt * (-self.R_Mtm / p.tau_M + p.k_M * self.R_S))
+            # Literal reading: u = cs + D, with D shared across Kenyon cells.
+            self._supply(dt, self.R_S, cs + self.D, reward=True)
+            self._synapse(dt, self.R_S, self.R_A, self.R_L, self.R_P)
         elif punish:
             cs = drive_kc  # DAN = 1, KC is 0/1, so cs = KC x DAN
             # Three compartments see the same DAN in this connection.
             for c in range(C.N_COMPARTMENTS):
                 self.S[c] = np.maximum(0.0, self.S[c] + dt * (-self.S[c] / p.tau_S + cs))
                 if p.use_mtm:
-                    self.Mtm[c] = np.maximum(0.0, self.Mtm[c] + dt * ((self.S[c] - self.Mtm[c]) / p.tau_M))
+                    self.Mtm[c] = np.maximum(0.0, self.Mtm[c] + dt * (-self.Mtm[c] / p.tau_M + p.k_M * self.S[c]))
             s_drive = self.S.mean(axis=0)
-            self._supply(dt, s_drive, reward=False)
+            self._supply(dt, s_drive, cs, reward=False)
             for c in range(C.N_COMPARTMENTS):
                 self._synapse_comp(dt, c)
         else:
@@ -120,9 +125,9 @@ class TaglessBrain:
             for c in range(C.N_COMPARTMENTS):
                 self.S[c] = np.maximum(0.0, self.S[c] + dt * (-self.S[c] / p.tau_S))
                 if p.use_mtm:
-                    self.Mtm[c] = np.maximum(0.0, self.Mtm[c] + dt * ((self.S[c] - self.Mtm[c]) / p.tau_M))
+                    self.Mtm[c] = np.maximum(0.0, self.Mtm[c] + dt * (-self.Mtm[c] / p.tau_M + p.k_M * self.S[c]))
             s_drive = self.S.mean(axis=0)
-            self._supply(dt, s_drive, reward=False)
+            self._supply(dt, s_drive, np.zeros_like(s_drive), reward=False)
             for c in range(C.N_COMPARTMENTS):
                 self._synapse_comp(dt, c)
             # Reward traces also decay at rest, and the loop can continue.
@@ -136,19 +141,27 @@ class TaglessBrain:
             self.h = max(0.0, self.h + dt * (self.D / p.tau_h - self.h / p.h_decay))
             maint = p.kappa_m * self.D * (self.R_S / (self.R_S + p.s_half))
             self.R_S = np.maximum(0.0, self.R_S + dt * (-self.R_S / p.tau_S + maint))
-            self._supply(dt, self.R_S, reward=True)
-            self._synapse(dt, self.R_S, self.R_A, self.R_L, self.R_Mlat, self.R_Mtm, self.R_E, self.R_P, reward=True)
+            if p.use_mtm:
+                self.R_Mtm = np.maximum(0.0, self.R_Mtm + dt * (-self.R_Mtm / p.tau_M + p.k_M * self.R_S))
+            self._supply(dt, self.R_S, np.full_like(self.R_S, self.D), reward=True)
+            self._synapse(dt, self.R_S, self.R_A, self.R_L, self.R_P)
         self.t += dt
 
-    def _supply(self, dt, s_drive, reward: bool) -> None:
+    def _supply(self, dt, s_drive, u, reward: bool) -> None:
         p = self.params
         if reward:
-            PKA, Cvar, Q, P = self.R_PKA, self.R_C, self.R_Q, self.R_P
+            PKA, X, Cvar, Q, P = self.R_PKA, self.R_X, self.R_C, self.R_Q, self.R_P
         else:
-            PKA, Cvar, Q, P = self.PKA, self.C, self.Q, self.P
+            PKA, X, Cvar, Q, P = self.PKA, self.X, self.C, self.Q, self.P
         PKA += dt * (-PKA / p.tau_PKA + p.k_pka * s_drive * (1.0 - PKA))
         np.clip(PKA, 0.0, 1.0, out=PKA)
-        Cvar += dt * (-Cvar / p.tau_C + p.k_C * PKA * (1.0 - Cvar))
+        if p.use_mapk:
+            X += dt * (-X / p.tau_W + u * (1.0 - X))
+            np.clip(X, 0.0, 1.0, out=X)
+            drive_c = p.pka_share * p.k_C * PKA + p.g_mapk * u * (1.0 - X)
+        else:
+            drive_c = p.k_C * PKA
+        Cvar += dt * (-Cvar / p.tau_C + drive_c * (1.0 - Cvar))
         np.clip(Cvar, 0.0, 1.0, out=Cvar)
         Q += dt * ((Cvar - Q) / p.tau_Q)
         np.maximum(Q, 0.0, out=Q)
@@ -160,45 +173,18 @@ class TaglessBrain:
 
     def _synapse_comp(self, dt, c) -> None:
         p = self.params
-        trigger = self.P
-        if p.tau_E is not None:
-            self.E = np.maximum(0.0, self.E + dt * ((self.P - self.E) / p.tau_E))
-            trigger = self.E
         self.A[c] = np.maximum(
             0.0,
-            self.A[c] + dt * (-self.A[c] / p.tau_A + p.k_A * self.S[c] - p.k_x * trigger * self.A[c]),
+            self.A[c] + dt * (-self.A[c] / p.tau_A + p.k_A * self.S[c] - p.k_x * self.P * self.A[c]),
         )
-        if p.tau_mature is None:
-            self.L[c] = np.maximum(0.0, self.L[c] + dt * (-self.L[c] / p.tau_L + p.k_L * self.S[c] * self.P))
-        else:
-            captured = p.k_L * self.S[c] * self.P
-            self.Mlat[c] = np.maximum(
-                0.0,
-                self.Mlat[c] + dt * (-self.Mlat[c] / p.tau_L + captured - self.Mlat[c] / p.tau_mature),
-            )
-            self.L[c] = np.maximum(0.0, self.L[c] + dt * (-self.L[c] / p.tau_L + self.Mlat[c] / p.tau_mature))
+        self.L[c] = np.maximum(0.0, self.L[c] + dt * (-self.L[c] / p.tau_L + p.k_L * self.S[c] * self.P))
 
-    def _synapse(self, dt, S, A, L, Mlat, Mtm, E, P, reward: bool) -> None:
+    def _synapse(self, dt, S, A, L, P) -> None:
         p = self.params
-        if p.use_mtm:
-            Mtm += dt * ((S - Mtm) / p.tau_M)
-            np.maximum(Mtm, 0.0, out=Mtm)
-        trigger = P
-        if p.tau_E is not None:
-            E += dt * ((P - E) / p.tau_E)
-            np.maximum(E, 0.0, out=E)
-            trigger = E
-        A += dt * (-A / p.tau_A + p.k_A * S - p.k_x * trigger * A)
+        A += dt * (-A / p.tau_A + p.k_A * S - p.k_x * P * A)
         np.maximum(A, 0.0, out=A)
-        if p.tau_mature is None:
-            L += dt * (-L / p.tau_L + p.k_L * S * P)
-            np.maximum(L, 0.0, out=L)
-        else:
-            captured = p.k_L * S * P
-            Mlat += dt * (-Mlat / p.tau_L + captured - Mlat / p.tau_mature)
-            np.maximum(Mlat, 0.0, out=Mlat)
-            L += dt * (-L / p.tau_L + Mlat / p.tau_mature)
-            np.maximum(L, 0.0, out=L)
+        L += dt * (-L / p.tau_L + p.k_L * S * P)
+        np.maximum(L, 0.0, out=L)
 
     def _punish_total(self, mask) -> np.ndarray:
         mid = self.Mtm if self.params.use_mtm else 0.0

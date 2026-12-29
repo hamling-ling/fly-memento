@@ -1,9 +1,8 @@
-"""Tagless S x P dynamics.
+"""Tagless S x P dynamics for the owner's 2026-12-26 scheme.
 
 S is both the short-term contribution and the address of the protein
-supply P. There is no separate tag. Baseline equations follow the owner's
-2026-12-25 scheme. The improved model adds one middle-term follower of S
-that enters the readout and does not drive transcription.
+supply P. There is no separate tag. M is a middle-term contribution
+formed from S. The supply chain includes a MAPK occupancy state X.
 """
 
 from __future__ import annotations
@@ -20,12 +19,17 @@ class Params:
     tau_S: float = C.TAU_S
     tau_A: float = C.TAU_A
     tau_L: float = C.TAU_L
+    tau_M: float = C.TAU_M
+    k_M: float = C.K_M
     tau_PKA: float = C.TAU_PKA
     k_pka: float = C.K_PKA
     tau_C: float = C.TAU_C
     k_C: float = C.K_C
     tau_Q: float = C.TAU_Q
     tau_P: float = C.TAU_P
+    tau_W: float = C.TAU_W
+    g_mapk: float = C.G_MAPK
+    pka_share: float = C.PKA_SHARE
     k_A: float = C.K_A
     k_L: float = C.K_L
     k_x: float = C.K_X
@@ -36,25 +40,25 @@ class Params:
     tau_h: float = C.TAU_H
     h_decay: float = C.H_DECAY
     s_half: float = C.S_HALF
-    tau_M: float = C.TAU_M
-    use_mtm: bool = False
     protein_synthesis: bool = True
-    # When set, exclusivity uses a slow follower of P instead of P itself.
-    # None keeps the owner's -k_x P A term.
-    tau_E: float | None = None
-    # When set, S x P writes a latent store that matures into expressed L.
-    tau_mature: float | None = None
+    use_mtm: bool = True
+    use_mapk: bool = True
 
     def copy(self, **kwargs) -> "Params":
         return replace(self, **kwargs)
 
 
+def scheme_params() -> Params:
+    return Params()
+
+
 def baseline_params() -> Params:
-    return Params(use_mtm=False)
+    """2026-12-25 form, kept only so older checks can still be named."""
+    return Params(use_mtm=False, use_mapk=False, pka_share=1.0, k_M=0.0)
 
 
 def improved_params() -> Params:
-    return Params(use_mtm=True, tau_M=C.TAU_M)
+    return scheme_params()
 
 
 class SynapseState:
@@ -62,12 +66,11 @@ class SynapseState:
 
     def __init__(self):
         self.S = 0.0
+        self.Mtm = 0.0
         self.A = 0.0
         self.L = 0.0
-        self.Mlat = 0.0
-        self.Mtm = 0.0
-        self.E = 0.0
         self.PKA = 0.0
+        self.X = 0.0
         self.C = 0.0
         self.Q = 0.0
         self.P = 0.0
@@ -77,8 +80,7 @@ class SynapseState:
 
     def expressed(self, params: Params) -> float:
         mid = self.Mtm if params.use_mtm else 0.0
-        long = self.L
-        return self.S + mid + self.A + long
+        return self.S + mid + self.A + self.L
 
 
 def _clip01(x: float) -> float:
@@ -109,32 +111,28 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
 
     state.S = max(0.0, state.S + dt * (-state.S / p.tau_S + cs + maint))
     if p.use_mtm:
-        state.Mtm = max(0.0, state.Mtm + dt * ((state.S - state.Mtm) / p.tau_M))
+        state.Mtm = max(0.0, state.Mtm + dt * (-state.Mtm / p.tau_M + p.k_M * state.S))
 
-    # Supply is driven by S of this cell. For a single synapse that is S.
+    # Literal reading of the 2026-12-26 scheme: u = cs + D.
+    # Punishment has D = 0, so u = cs. During a reward plateau D can
+    # drive MAPK after the colour pulse has ended.
+    u = cs + (state.D if reward else 0.0)
+
     state.PKA = _clip01(state.PKA + dt * (-state.PKA / p.tau_PKA + p.k_pka * state.S * (1.0 - state.PKA)))
-    state.C = _clip01(state.C + dt * (-state.C / p.tau_C + p.k_C * state.PKA * (1.0 - state.C)))
+    if p.use_mapk:
+        state.X = _clip01(state.X + dt * (-state.X / p.tau_W + u * (1.0 - state.X)))
+        drive_c = p.pka_share * p.k_C * state.PKA + p.g_mapk * u * (1.0 - state.X)
+    else:
+        drive_c = p.k_C * state.PKA
+    state.C = _clip01(state.C + dt * (-state.C / p.tau_C + drive_c * (1.0 - state.C)))
     state.Q = max(0.0, state.Q + dt * ((state.C - state.Q) / p.tau_Q))
     if p.protein_synthesis:
         state.P = max(0.0, state.P + dt * (-state.P / p.tau_P + state.Q / p.tau_P))
     else:
         state.P = 0.0
 
-    trigger = state.P
-    if p.tau_E is not None:
-        state.E = max(0.0, state.E + dt * ((state.P - state.E) / p.tau_E))
-        trigger = state.E
-
-    state.A = max(0.0, state.A + dt * (-state.A / p.tau_A + p.k_A * state.S - p.k_x * trigger * state.A))
-
-    if p.tau_mature is None:
-        state.L = max(0.0, state.L + dt * (-state.L / p.tau_L + p.k_L * state.S * state.P))
-    else:
-        # Capture into a latent store, then mature into expressed L.
-        # Exclusivity stays on P (or its follower), upstream of expressed L.
-        captured = p.k_L * state.S * state.P
-        state.Mlat = max(0.0, state.Mlat + dt * (-state.Mlat / p.tau_L + captured - state.Mlat / p.tau_mature))
-        state.L = max(0.0, state.L + dt * (-state.L / p.tau_L + state.Mlat / p.tau_mature))
+    state.A = max(0.0, state.A + dt * (-state.A / p.tau_A + p.k_A * state.S - p.k_x * state.P * state.A))
+    state.L = max(0.0, state.L + dt * (-state.L / p.tau_L + p.k_L * state.S * state.P))
 
 
 def avoidance_from_total(total: float) -> float:
@@ -159,8 +157,9 @@ def run_protocol(
     ``intervals`` is a list of ``(t0, t1)`` during which coincidence is 1,
     unless ``cs_fn(t)`` is given. Times are minutes from protocol start.
     ``block`` is an absolute-time window where reward D is held at 0.
+    Retention is measured from the end of the last interval.
     """
-    params = baseline_params() if params is None else params
+    params = scheme_params() if params is None else params
     state = SynapseState()
     t_end = 0.0
     for t0, t1 in intervals:
@@ -191,6 +190,7 @@ def run_protocol(
         "A": state.A,
         "L": state.L,
         "P": state.P,
+        "X": state.X,
         "D": state.D,
         "h": state.h,
         "total": total,

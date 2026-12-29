@@ -62,11 +62,15 @@ REST_SPACED = 15.0
 REST_MASSED = 0.0
 MASSED_CONTINUOUS_MIN = 12.0
 
-# Improved model. Middle-term follower of S.
-# tau_M = 90 min was chosen after scanning 60, 90, 120, 150, 180 min:
-# it is the shortest value in that scan with a 3 h CXM/control avoidance
-# ratio >= 0.85, while the 24 h ratios stay those of the baseline.
-TAU_M = 90.0
+# 2026-12-26 scheme. Middle-term component and MAPK wave.
+# Owner representative point. tau_M window 120-360 min is the owner's
+# reading of MTM lifetime, not a fitted constant. k_M, tau_W, g_MAPK
+# and the PKA share 0.2 are owner example or adjustment values.
+TAU_M = 180.0
+K_M = 0.004
+TAU_W = 10.0
+G_MAPK = 0.6
+PKA_SHARE = 0.2
 
 # Integration step. 0.05 min keeps the fast PKA step (tau 3 min) resolved.
 # The owner's printed table is matched more closely by Euler dt = 0.1 min;
