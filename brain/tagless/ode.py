@@ -171,20 +171,25 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
     Euler path does not call this function.
     """
     p = params
+    # A block holds D at 0, matching the Euler path. U and h still follow
+    # their equations with that zero drive. Maintenance stays off.
+    drive_d = 0.0 if (not reward or block_d) else state.D
     if reward and not block_d:
         hill = (state.U * state.U) / (state.U * state.U + p.theta * p.theta)
         dD = (-state.D + 5.0 * cs + p.g * hill * (1.0 - state.D) - p.a_h * state.h) / 5.0
-        dU = (-state.U + state.D) / 10.0
-        dh = state.D / p.tau_h - state.h / p.h_decay
         maint = p.kappa_m * state.D * (state.S / (state.S + p.s_half))
     else:
         dD = 0.0
+        maint = 0.0
+    if reward:
+        dU = (-state.U + drive_d) / 10.0
+        dh = drive_d / p.tau_h - state.h / p.h_decay
+    else:
         dU = 0.0
         dh = 0.0
-        maint = 0.0
     dS = -state.S / p.tau_S + cs + maint
     dM = (-state.Mtm / p.tau_M + p.k_M * state.S) if p.use_mtm else 0.0
-    u = cs + (state.D if reward else 0.0)
+    u = cs + (drive_d if reward else 0.0)
     dPKA = -state.PKA / p.tau_PKA + p.k_pka * state.S * (1.0 - state.PKA)
     if p.use_mapk:
         dX = -state.X / p.tau_W + u * (1.0 - state.X)

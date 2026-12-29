@@ -105,6 +105,16 @@ def test_reward_block_early_hurts_and_late_block_does_not():
     assert 60.0 <= reward["plateau_end"] <= 360.0
 
 
+def test_rk4_early_blockade_still_suppresses_reward():
+    p = scheme_params()
+    reward = run_protocol(once_intervals(), params=p, reward=True, hold_min=24 * 60, dt=0.1, method="rk4")
+    early = run_protocol(
+        once_intervals(), params=p, reward=True, hold_min=24 * 60, dt=0.1, method="rk4",
+        block=(1.0, 61.0),
+    )
+    assert early["approach"] < 0.5 * reward["approach"]
+
+
 def test_rk4_matches_fine_euler_on_representative_spaced_ltm():
     coarse = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60, dt=0.1, method="rk4")
     fine = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60, dt=0.025, method="rk4")
