@@ -105,6 +105,13 @@ def test_reward_block_early_hurts_and_late_block_does_not():
     assert 60.0 <= reward["plateau_end"] <= 360.0
 
 
+def test_immediate_learning_exceeds_spaced_24h_avoidance():
+    immediate = run_protocol(once_intervals(), params=scheme_params(), hold_min=0.0, dt=0.1, method="rk4")
+    spaced = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60, dt=0.1, method="rk4")
+    assert immediate["avoid"] > spaced["avoid"]
+    assert immediate["total"] > 0.5
+
+
 def test_mapk_wave_drives_supply_after_the_trial():
     base = scheme_params()
     wave = base.copy(mapk_mode="wave")
