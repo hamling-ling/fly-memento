@@ -54,6 +54,10 @@ class Params:
     use_capacity: bool = False
     A_max: float = 1.0
     L_max: float = 1.0
+    # "stimulus": MAPK drives C only while u is on, as in the 2026-12-26
+    # scheme. "wave": C is driven by X itself, so the drive continues
+    # while the post-trial wave decays. Default stays "stimulus".
+    mapk_mode: str = "stimulus"
 
     def copy(self, **kwargs) -> "Params":
         return replace(self, **kwargs)
@@ -132,7 +136,12 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
     state.PKA = _clip01(state.PKA + dt * (-state.PKA / p.tau_PKA + p.k_pka * state.S * (1.0 - state.PKA)))
     if p.use_mapk:
         state.X = _clip01(state.X + dt * (-state.X / p.tau_W + u * (1.0 - state.X)))
-        drive_c = p.pka_share * p.k_C * state.PKA + p.g_mapk * u * (1.0 - state.X)
+        if p.mapk_mode == "wave":
+            drive_c = p.pka_share * p.k_C * state.PKA + p.g_mapk * state.X
+        elif p.mapk_mode == "stimulus":
+            drive_c = p.pka_share * p.k_C * state.PKA + p.g_mapk * u * (1.0 - state.X)
+        else:
+            raise ValueError(p.mapk_mode)
     else:
         drive_c = p.k_C * state.PKA
     state.C = _clip01(state.C + dt * (-state.C / p.tau_C + drive_c * (1.0 - state.C)))
@@ -193,7 +202,12 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
     dPKA = -state.PKA / p.tau_PKA + p.k_pka * state.S * (1.0 - state.PKA)
     if p.use_mapk:
         dX = -state.X / p.tau_W + u * (1.0 - state.X)
-        drive_c = p.pka_share * p.k_C * state.PKA + p.g_mapk * u * (1.0 - state.X)
+        if p.mapk_mode == "wave":
+            drive_c = p.pka_share * p.k_C * state.PKA + p.g_mapk * state.X
+        elif p.mapk_mode == "stimulus":
+            drive_c = p.pka_share * p.k_C * state.PKA + p.g_mapk * u * (1.0 - state.X)
+        else:
+            raise ValueError(p.mapk_mode)
     else:
         dX = 0.0
         drive_c = p.k_C * state.PKA

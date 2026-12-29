@@ -158,7 +158,10 @@ class TaglessBrain:
         if p.use_mapk:
             X += dt * (-X / p.tau_W + u * (1.0 - X))
             np.clip(X, 0.0, 1.0, out=X)
-            drive_c = p.pka_share * p.k_C * PKA + p.g_mapk * u * (1.0 - X)
+            if p.mapk_mode == "wave":
+                drive_c = p.pka_share * p.k_C * PKA + p.g_mapk * X
+            else:
+                drive_c = p.pka_share * p.k_C * PKA + p.g_mapk * u * (1.0 - X)
         else:
             drive_c = p.k_C * PKA
         Cvar += dt * (-Cvar / p.tau_C + drive_c * (1.0 - Cvar))

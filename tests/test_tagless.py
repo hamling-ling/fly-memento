@@ -105,6 +105,19 @@ def test_reward_block_early_hurts_and_late_block_does_not():
     assert 60.0 <= reward["plateau_end"] <= 360.0
 
 
+def test_mapk_wave_drives_supply_after_the_trial():
+    base = scheme_params()
+    wave = base.copy(mapk_mode="wave")
+    # Default stimulus mode is unchanged.
+    default = run_protocol(spaced_intervals(), params=base, hold_min=24 * 60)
+    assert abs(default["L"] - 0.444) < 0.002
+    # Five minutes after one pulse, the wave form has had post-trial drive.
+    stim = run_protocol(once_intervals(), params=base, hold_min=5.0, dt=0.1, method="rk4")
+    post = run_protocol(once_intervals(), params=wave, hold_min=5.0, dt=0.1, method="rk4")
+    assert post["P"] > stim["P"]
+    assert post["X"] > 0.0
+
+
 def test_m_scales_with_k_m_and_does_not_change_arm_or_ltm():
     base = scheme_params().copy(use_capacity=True, A_max=1.0, L_max=1.5, k_A=0.0045, k_L=0.036, k_x=0.075)
     low = run_protocol(spaced_intervals(), params=base, hold_min=3 * 60, dt=0.1, method="rk4")
