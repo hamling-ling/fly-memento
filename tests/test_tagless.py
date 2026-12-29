@@ -105,6 +105,16 @@ def test_reward_block_early_hurts_and_late_block_does_not():
     assert 60.0 <= reward["plateau_end"] <= 360.0
 
 
+def test_m_scales_with_k_m_and_does_not_change_arm_or_ltm():
+    base = scheme_params().copy(use_capacity=True, A_max=1.0, L_max=1.5, k_A=0.0045, k_L=0.036, k_x=0.075)
+    low = run_protocol(spaced_intervals(), params=base, hold_min=3 * 60, dt=0.1, method="rk4")
+    high = run_protocol(spaced_intervals(), params=base.copy(k_M=0.008), hold_min=3 * 60, dt=0.1, method="rk4")
+    assert abs(high["Mtm"] / low["Mtm"] - 2.0) < 1e-6
+    assert abs(high["A"] - low["A"]) < 1e-9
+    assert abs(high["L"] - low["L"]) < 1e-9
+    assert abs(high["S"] - low["S"]) < 1e-9
+
+
 def test_rk4_early_blockade_still_suppresses_reward():
     p = scheme_params()
     reward = run_protocol(once_intervals(), params=p, reward=True, hold_min=24 * 60, dt=0.1, method="rk4")
