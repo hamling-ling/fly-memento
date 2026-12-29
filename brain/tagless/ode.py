@@ -58,6 +58,20 @@ class Params:
     # scheme. "wave": C is driven by X itself, so the drive continues
     # while the post-trial wave decays. Default stays "stimulus".
     mapk_mode: str = "stimulus"
+    # MBON-side long-term component. Off by default, so P and L stay.
+    # When on, P and L are not formed. E is the long-term component.
+    # G is a slow CREB-like gate. The readout uses gate(G) * E.
+    use_mbon_e: bool = False
+    use_creb_gate: bool = True
+    creb_block: bool = False
+    tau_G: float = 180.0
+    k_G: float = 0.05
+    gate_theta: float = 0.45
+    gate_n: float = 4.0
+    k_E: float = 0.01
+    tau_E: float = C.TAU_L
+    # 0 leaves A unerased. Positive values erase A in proportion to the gate.
+    k_x_gate: float = 0.0
 
     def copy(self, **kwargs) -> "Params":
         return replace(self, **kwargs)
@@ -92,10 +106,24 @@ class SynapseState:
         self.D = 0.0
         self.U = 0.0
         self.h = 0.0
+        self.G = 0.0
+        self.E = 0.0
 
     def expressed(self, params: Params) -> float:
         mid = self.Mtm if params.use_mtm else 0.0
+        if params.use_mbon_e:
+            return self.S + mid + self.A + creb_gate(self.G, params) * self.E
         return self.S + mid + self.A + self.L
+
+
+def creb_gate(g: float, params: Params) -> float:
+    """Hill gate on the slow CREB-like state. Blockade forces the gate shut."""
+    if params.creb_block or not params.use_creb_gate:
+        return 0.0 if params.creb_block else 1.0
+    if g <= 0.0:
+        return 0.0
+    ratio = (g / params.gate_theta) ** params.gate_n
+    return float(ratio / (ratio + 1.0))
 
 
 def _clip01(x: float) -> float:
@@ -151,7 +179,15 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
     else:
         state.P = 0.0
 
-    if p.use_capacity:
+    if p.use_mbon_e:
+        gate = creb_gate(state.G, p)
+        state.G = _clip01(state.G + dt * (-state.G / p.tau_G + p.k_G * state.S * (1.0 - state.G)))
+        synth = 1.0 if p.protein_synthesis else 0.0
+        state.E = max(0.0, state.E + dt * (-state.E / p.tau_E + p.k_E * state.S * gate * synth))
+        state.A = max(0.0, state.A + dt * (-state.A / p.tau_A + p.k_A * state.S - p.k_x_gate * gate * state.A))
+        state.L = 0.0
+        state.P = 0.0
+    elif p.use_capacity:
         a_room = max(0.0, p.A_max - state.A)
         l_room = max(0.0, p.L_max - state.L)
         state.A = state.A + dt * (-state.A / p.tau_A + p.k_A * state.S * a_room - p.k_x * state.P * state.A)
@@ -163,7 +199,7 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
         state.L = max(0.0, state.L + dt * (-state.L / p.tau_L + p.k_L * state.S * state.P))
 
 
-_STATE_FIELDS = ("S", "Mtm", "A", "L", "PKA", "X", "C", "Q", "P", "D", "U", "h")
+_STATE_FIELDS = ("S", "Mtm", "A", "L", "PKA", "X", "C", "Q", "P", "D", "U", "h", "G", "E")
 
 
 def _copy_state(state: SynapseState) -> SynapseState:
@@ -214,17 +250,29 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
     dC = -state.C / p.tau_C + drive_c * (1.0 - state.C)
     dQ = (state.C - state.Q) / p.tau_Q
     dP = (-state.P / p.tau_P + state.Q / p.tau_P) if p.protein_synthesis else 0.0
-    if p.use_capacity:
+    if p.use_mbon_e:
+        gate = creb_gate(state.G, p)
+        synth = 1.0 if p.protein_synthesis else 0.0
+        dG = -state.G / p.tau_G + p.k_G * state.S * (1.0 - state.G)
+        dE = -state.E / p.tau_E + p.k_E * state.S * gate * synth
+        dA = -state.A / p.tau_A + p.k_A * state.S - p.k_x_gate * gate * state.A
+        dL = 0.0
+        dP = 0.0
+    elif p.use_capacity:
         a_room = max(0.0, p.A_max - state.A)
         l_room = max(0.0, p.L_max - state.L)
         dA = -state.A / p.tau_A + p.k_A * state.S * a_room - p.k_x * state.P * state.A
         dL = -state.L / p.tau_L + p.k_L * state.S * state.P * l_room
+        dG = 0.0
+        dE = 0.0
     else:
         dA = -state.A / p.tau_A + p.k_A * state.S - p.k_x * state.P * state.A
         dL = -state.L / p.tau_L + p.k_L * state.S * state.P
+        dG = 0.0
+        dE = 0.0
     return {
         "S": dS, "Mtm": dM, "A": dA, "L": dL, "PKA": dPKA, "X": dX,
-        "C": dC, "Q": dQ, "P": dP, "D": dD, "U": dU, "h": dh,
+        "C": dC, "Q": dQ, "P": dP, "D": dD, "U": dU, "h": dh, "G": dG, "E": dE,
     }
 
 
@@ -239,7 +287,13 @@ def _apply_bounds(state: SynapseState, params: Params) -> None:
     state.D = max(0.0, state.D)
     state.U = max(0.0, state.U)
     state.h = max(0.0, state.h)
-    if params.use_capacity:
+    state.G = _clip01(state.G)
+    state.E = max(0.0, state.E)
+    if params.use_mbon_e:
+        state.A = max(0.0, state.A)
+        state.L = 0.0
+        state.P = 0.0
+    elif params.use_capacity:
         state.A = min(params.A_max, max(0.0, state.A))
         state.L = min(params.L_max, max(0.0, state.L))
     else:
@@ -364,6 +418,8 @@ def run_protocol(
         "Mtm": state.Mtm,
         "A": state.A,
         "L": state.L,
+        "E": state.E,
+        "G": state.G,
         "P": state.P,
         "X": state.X,
         "D": state.D,

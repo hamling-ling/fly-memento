@@ -105,6 +105,28 @@ def test_reward_block_early_hurts_and_late_block_does_not():
     assert 60.0 <= reward["plateau_end"] <= 360.0
 
 
+def test_mbon_e_variant_leaves_default_ltm_unchanged():
+    default = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60)
+    assert abs(default["L"] - 0.444) < 0.002
+    assert default["E"] == 0.0
+
+
+def test_mbon_e_is_blocked_by_protein_synthesis_inhibition_and_creb_block():
+    p = scheme_params().copy(use_mbon_e=True, use_creb_gate=False, k_E=0.02, k_A=0.0015)
+    intact = run_protocol(spaced_intervals(), params=p, hold_min=24 * 60, dt=0.1, method="rk4")
+    cxm = run_protocol(
+        spaced_intervals(), params=p.copy(protein_synthesis=False), hold_min=24 * 60, dt=0.1, method="rk4",
+    )
+    blocked = run_protocol(
+        spaced_intervals(), params=p.copy(creb_block=True), hold_min=24 * 60, dt=0.1, method="rk4",
+    )
+    assert intact["L"] == 0.0
+    assert intact["E"] > 0.0
+    assert cxm["E"] == 0.0
+    assert blocked["E"] == 0.0
+    assert cxm["A"] > 0.0
+
+
 def test_immediate_learning_exceeds_spaced_24h_avoidance():
     immediate = run_protocol(once_intervals(), params=scheme_params(), hold_min=0.0, dt=0.1, method="rk4")
     spaced = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60, dt=0.1, method="rk4")
