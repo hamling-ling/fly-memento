@@ -43,6 +43,10 @@ class Params:
     protein_synthesis: bool = True
     use_mtm: bool = True
     use_mapk: bool = True
+    # Readout. "clip" is the owner's min(1, x). "hill" and "exp" are the
+    # smooth candidates. K is unused by the clip.
+    readout: str = "clip"
+    readout_K: float = 1.0
 
     def copy(self, **kwargs) -> "Params":
         return replace(self, **kwargs)
@@ -135,12 +139,30 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
     state.L = max(0.0, state.L + dt * (-state.L / p.tau_L + p.k_L * state.S * state.P))
 
 
-def avoidance_from_total(total: float) -> float:
-    return C.DELTA * min(1.0, max(0.0, total))
+def depression_fraction(total: float, form: str = "clip", K: float = 1.0) -> float:
+    """Map the component sum onto a depression fraction in [0, 1).
+
+    ``clip`` is the previous hard ceiling. ``hill`` is x/(x+K). ``exp`` is
+    1-exp(-x/K). Both smooth forms approach 1 only as x grows without bound.
+    """
+    x = max(0.0, float(total))
+    if form == "clip":
+        return min(1.0, x)
+    if K <= 0.0:
+        raise ValueError("readout K must be positive")
+    if form == "hill":
+        return x / (x + K)
+    if form == "exp":
+        return 1.0 - float(np.exp(-x / K))
+    raise ValueError(form)
 
 
-def approach_from_total(total: float) -> float:
-    return C.APPROACH_GAIN * C.DELTA * min(1.0, max(0.0, total))
+def avoidance_from_total(total: float, form: str = "clip", K: float = 1.0) -> float:
+    return C.DELTA * depression_fraction(total, form, K)
+
+
+def approach_from_total(total: float, form: str = "clip", K: float = 1.0) -> float:
+    return C.APPROACH_GAIN * C.DELTA * depression_fraction(total, form, K)
 
 
 def run_protocol(
@@ -194,8 +216,8 @@ def run_protocol(
         "D": state.D,
         "h": state.h,
         "total": total,
-        "avoid": avoidance_from_total(total),
-        "approach": approach_from_total(total),
+        "avoid": avoidance_from_total(total, params.readout, params.readout_K),
+        "approach": approach_from_total(total, params.readout, params.readout_K),
         "plateau_end": plateau_end,
         "t_train_end": t_end,
         "t": t,

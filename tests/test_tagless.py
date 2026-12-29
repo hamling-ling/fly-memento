@@ -5,6 +5,8 @@ import numpy as np
 from brain.tagless import constants as C
 from brain.tagless.model import TaglessBrain
 from brain.tagless.ode import (
+    avoidance_from_total,
+    depression_fraction,
     massed_intervals,
     once_intervals,
     run_protocol,
@@ -101,6 +103,19 @@ def test_reward_block_early_hurts_and_late_block_does_not():
     assert early["approach"] < 0.5 * reward["approach"]
     assert late["approach"] > 0.9 * reward["approach"]
     assert 60.0 <= reward["plateau_end"] <= 360.0
+
+
+def test_smooth_readout_approaches_ceiling_without_reaching_it():
+    assert depression_fraction(1.0, "clip") == 1.0
+    hill = depression_fraction(1.0, "hill", 1.0)
+    exp = depression_fraction(1.0, "exp", 1.0)
+    assert 0.0 < hill < 1.0
+    assert 0.0 < exp < 1.0
+    assert depression_fraction(4.0, "hill", 1.0) > hill
+    assert avoidance_from_total(4.0, "hill", 1.0) < 0.8
+    assert avoidance_from_total(4.0, "exp", 1.0) < 0.8
+    # Same component sum, smooth avoidance stays below the old hard ceiling.
+    assert avoidance_from_total(1.287, "hill", 1.0) < 0.8
 
 
 def test_brain_punishment_and_reward():
