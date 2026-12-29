@@ -173,18 +173,36 @@ class TaglessBrain:
 
     def _synapse_comp(self, dt, c) -> None:
         p = self.params
-        self.A[c] = np.maximum(
-            0.0,
-            self.A[c] + dt * (-self.A[c] / p.tau_A + p.k_A * self.S[c] - p.k_x * self.P * self.A[c]),
-        )
-        self.L[c] = np.maximum(0.0, self.L[c] + dt * (-self.L[c] / p.tau_L + p.k_L * self.S[c] * self.P))
+        if p.use_capacity:
+            a_room = np.maximum(0.0, p.A_max - self.A[c])
+            l_room = np.maximum(0.0, p.L_max - self.L[c])
+            self.A[c] = self.A[c] + dt * (
+                -self.A[c] / p.tau_A + p.k_A * self.S[c] * a_room - p.k_x * self.P * self.A[c]
+            )
+            self.L[c] = self.L[c] + dt * (-self.L[c] / p.tau_L + p.k_L * self.S[c] * self.P * l_room)
+            np.clip(self.A[c], 0.0, p.A_max, out=self.A[c])
+            np.clip(self.L[c], 0.0, p.L_max, out=self.L[c])
+        else:
+            self.A[c] = np.maximum(
+                0.0,
+                self.A[c] + dt * (-self.A[c] / p.tau_A + p.k_A * self.S[c] - p.k_x * self.P * self.A[c]),
+            )
+            self.L[c] = np.maximum(0.0, self.L[c] + dt * (-self.L[c] / p.tau_L + p.k_L * self.S[c] * self.P))
 
     def _synapse(self, dt, S, A, L, P) -> None:
         p = self.params
-        A += dt * (-A / p.tau_A + p.k_A * S - p.k_x * P * A)
-        np.maximum(A, 0.0, out=A)
-        L += dt * (-L / p.tau_L + p.k_L * S * P)
-        np.maximum(L, 0.0, out=L)
+        if p.use_capacity:
+            a_room = np.maximum(0.0, p.A_max - A)
+            l_room = np.maximum(0.0, p.L_max - L)
+            A += dt * (-A / p.tau_A + p.k_A * S * a_room - p.k_x * P * A)
+            L += dt * (-L / p.tau_L + p.k_L * S * P * l_room)
+            np.clip(A, 0.0, p.A_max, out=A)
+            np.clip(L, 0.0, p.L_max, out=L)
+        else:
+            A += dt * (-A / p.tau_A + p.k_A * S - p.k_x * P * A)
+            np.maximum(A, 0.0, out=A)
+            L += dt * (-L / p.tau_L + p.k_L * S * P)
+            np.maximum(L, 0.0, out=L)
 
     def _punish_total(self, mask) -> np.ndarray:
         mid = self.Mtm if self.params.use_mtm else 0.0

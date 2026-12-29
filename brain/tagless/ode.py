@@ -48,6 +48,12 @@ class Params:
     readout: str = "clip"
     readout_K: float = 1.0
     readout_n: float = 1.0
+    # Independent caps on A and L. Off by default, so the 2026-12-26
+    # equations stay the default. When on, k_A and k_L multiply the
+    # remaining capacity rather than acting as unbounded rates.
+    use_capacity: bool = False
+    A_max: float = 1.0
+    L_max: float = 1.0
 
     def copy(self, **kwargs) -> "Params":
         return replace(self, **kwargs)
@@ -136,8 +142,16 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
     else:
         state.P = 0.0
 
-    state.A = max(0.0, state.A + dt * (-state.A / p.tau_A + p.k_A * state.S - p.k_x * state.P * state.A))
-    state.L = max(0.0, state.L + dt * (-state.L / p.tau_L + p.k_L * state.S * state.P))
+    if p.use_capacity:
+        a_room = max(0.0, p.A_max - state.A)
+        l_room = max(0.0, p.L_max - state.L)
+        state.A = state.A + dt * (-state.A / p.tau_A + p.k_A * state.S * a_room - p.k_x * state.P * state.A)
+        state.L = state.L + dt * (-state.L / p.tau_L + p.k_L * state.S * state.P * l_room)
+        state.A = min(p.A_max, max(0.0, state.A))
+        state.L = min(p.L_max, max(0.0, state.L))
+    else:
+        state.A = max(0.0, state.A + dt * (-state.A / p.tau_A + p.k_A * state.S - p.k_x * state.P * state.A))
+        state.L = max(0.0, state.L + dt * (-state.L / p.tau_L + p.k_L * state.S * state.P))
 
 
 def depression_fraction(total: float, form: str = "clip", K: float = 1.0, n: float = 1.0) -> float:

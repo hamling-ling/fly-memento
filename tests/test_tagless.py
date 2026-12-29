@@ -105,6 +105,36 @@ def test_reward_block_early_hurts_and_late_block_does_not():
     assert 60.0 <= reward["plateau_end"] <= 360.0
 
 
+def test_capacity_off_matches_unbounded_equations():
+    unbounded = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60)
+    explicit_off = run_protocol(
+        spaced_intervals(),
+        params=scheme_params().copy(use_capacity=False, A_max=0.2, L_max=0.2),
+        hold_min=24 * 60,
+    )
+    assert abs(unbounded["A"] - explicit_off["A"]) < 1e-12
+    assert abs(unbounded["L"] - explicit_off["L"]) < 1e-12
+
+
+def test_capacity_bounds_arm_and_ltm():
+    a_max, l_max = 0.25, 0.40
+    p = scheme_params().copy(
+        use_capacity=True,
+        A_max=a_max,
+        L_max=l_max,
+        k_A=0.0015 / a_max,
+        k_L=0.018 / l_max,
+    )
+    spaced = run_protocol(spaced_intervals(), params=p, hold_min=24 * 60)
+    cxm = run_protocol(spaced_intervals(), params=p.copy(protein_synthesis=False), hold_min=24 * 60)
+    assert 0.0 <= spaced["A"] <= a_max + 1e-9
+    assert 0.0 <= spaced["L"] <= l_max + 1e-9
+    assert 0.0 <= cxm["A"] <= a_max + 1e-9
+    assert cxm["L"] == 0.0
+    # Under CXM, P stays 0, so A is not erased and can approach its cap.
+    assert cxm["A"] > spaced["A"]
+
+
 def test_hill_coefficient_one_matches_hyperbolic_readout():
     for x in (0.0, 0.2, 1.0, 3.0):
         assert abs(depression_fraction(x, "hill", 1.2) - depression_fraction(x, "hilln", 1.2, 1.0)) < 1e-12
