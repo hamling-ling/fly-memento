@@ -42,7 +42,7 @@ def plot_map(payload):
         if r["pass_3h"]:
             grid[taus.index(r["tau_M"]), ks.index(round(r["k_M"], 8))] += 1
     fig, ax = plt.subplots(figsize=(7.2, 3.8))
-    im = ax.imshow(grid, origin="lower", aspect="auto", cmap="viridis")
+    im = ax.imshow(grid, origin="lower", aspect="auto", cmap="viridis", vmin=0.0, vmax=max(1.0, float(grid.max())))
     ax.set_xticks(range(len(ks)))
     ax.set_xticklabels([f"{v:g}" for v in ks], rotation=45, ha="right")
     ax.set_yticks(range(len(taus)))
