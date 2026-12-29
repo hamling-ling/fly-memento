@@ -105,6 +105,16 @@ def test_reward_block_early_hurts_and_late_block_does_not():
     assert 60.0 <= reward["plateau_end"] <= 360.0
 
 
+def test_rk4_matches_fine_euler_on_representative_spaced_ltm():
+    coarse = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60, dt=0.1, method="rk4")
+    fine = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60, dt=0.025, method="rk4")
+    assert abs(coarse["L"] - fine["L"]) < 1e-4
+    assert abs(coarse["L"] - 0.450) < 0.002
+    # Default Euler path is unchanged.
+    default = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60)
+    assert abs(default["L"] - 0.444) < 0.002
+
+
 def test_capacity_off_matches_unbounded_equations():
     unbounded = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60)
     explicit_off = run_protocol(

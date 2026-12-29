@@ -154,6 +154,108 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
         state.L = max(0.0, state.L + dt * (-state.L / p.tau_L + p.k_L * state.S * state.P))
 
 
+_STATE_FIELDS = ("S", "Mtm", "A", "L", "PKA", "X", "C", "Q", "P", "D", "U", "h")
+
+
+def _copy_state(state: SynapseState) -> SynapseState:
+    other = SynapseState()
+    for name in _STATE_FIELDS:
+        setattr(other, name, getattr(state, name))
+    return other
+
+
+def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, block_d: bool) -> dict:
+    """Right-hand side of the same equations that ``step_synapse`` integrates.
+
+    Bounds are applied after a step, not inside the derivative. The default
+    Euler path does not call this function.
+    """
+    p = params
+    if reward and not block_d:
+        hill = (state.U * state.U) / (state.U * state.U + p.theta * p.theta)
+        dD = (-state.D + 5.0 * cs + p.g * hill * (1.0 - state.D) - p.a_h * state.h) / 5.0
+        dU = (-state.U + state.D) / 10.0
+        dh = state.D / p.tau_h - state.h / p.h_decay
+        maint = p.kappa_m * state.D * (state.S / (state.S + p.s_half))
+    else:
+        dD = 0.0
+        dU = 0.0
+        dh = 0.0
+        maint = 0.0
+    dS = -state.S / p.tau_S + cs + maint
+    dM = (-state.Mtm / p.tau_M + p.k_M * state.S) if p.use_mtm else 0.0
+    u = cs + (state.D if reward else 0.0)
+    dPKA = -state.PKA / p.tau_PKA + p.k_pka * state.S * (1.0 - state.PKA)
+    if p.use_mapk:
+        dX = -state.X / p.tau_W + u * (1.0 - state.X)
+        drive_c = p.pka_share * p.k_C * state.PKA + p.g_mapk * u * (1.0 - state.X)
+    else:
+        dX = 0.0
+        drive_c = p.k_C * state.PKA
+    dC = -state.C / p.tau_C + drive_c * (1.0 - state.C)
+    dQ = (state.C - state.Q) / p.tau_Q
+    dP = (-state.P / p.tau_P + state.Q / p.tau_P) if p.protein_synthesis else 0.0
+    if p.use_capacity:
+        a_room = max(0.0, p.A_max - state.A)
+        l_room = max(0.0, p.L_max - state.L)
+        dA = -state.A / p.tau_A + p.k_A * state.S * a_room - p.k_x * state.P * state.A
+        dL = -state.L / p.tau_L + p.k_L * state.S * state.P * l_room
+    else:
+        dA = -state.A / p.tau_A + p.k_A * state.S - p.k_x * state.P * state.A
+        dL = -state.L / p.tau_L + p.k_L * state.S * state.P
+    return {
+        "S": dS, "Mtm": dM, "A": dA, "L": dL, "PKA": dPKA, "X": dX,
+        "C": dC, "Q": dQ, "P": dP, "D": dD, "U": dU, "h": dh,
+    }
+
+
+def _apply_bounds(state: SynapseState, params: Params) -> None:
+    state.S = max(0.0, state.S)
+    state.Mtm = max(0.0, state.Mtm)
+    state.PKA = _clip01(state.PKA)
+    state.X = _clip01(state.X)
+    state.C = _clip01(state.C)
+    state.Q = max(0.0, state.Q)
+    state.P = max(0.0, state.P) if params.protein_synthesis else 0.0
+    state.D = max(0.0, state.D)
+    state.U = max(0.0, state.U)
+    state.h = max(0.0, state.h)
+    if params.use_capacity:
+        state.A = min(params.A_max, max(0.0, state.A))
+        state.L = min(params.L_max, max(0.0, state.L))
+    else:
+        state.A = max(0.0, state.A)
+        state.L = max(0.0, state.L)
+
+
+def step_synapse_rk4(state: SynapseState, dt: float, cs: float, params: Params, reward: bool, block_d: bool) -> None:
+    """Classical RK4 step. ``cs`` is held constant across the step."""
+    if dt <= 0.0:
+        return
+    if reward and block_d:
+        state.D = 0.0
+    y0 = _copy_state(state)
+    k1 = _derivatives(y0, cs, params, reward, block_d)
+    y1 = _copy_state(y0)
+    for name in _STATE_FIELDS:
+        setattr(y1, name, getattr(y0, name) + 0.5 * dt * k1[name])
+    k2 = _derivatives(y1, cs, params, reward, block_d)
+    y2 = _copy_state(y0)
+    for name in _STATE_FIELDS:
+        setattr(y2, name, getattr(y0, name) + 0.5 * dt * k2[name])
+    k3 = _derivatives(y2, cs, params, reward, block_d)
+    y3 = _copy_state(y0)
+    for name in _STATE_FIELDS:
+        setattr(y3, name, getattr(y0, name) + dt * k3[name])
+    k4 = _derivatives(y3, cs, params, reward, block_d)
+    for name in _STATE_FIELDS:
+        value = getattr(y0, name) + (dt / 6.0) * (k1[name] + 2.0 * k2[name] + 2.0 * k3[name] + k4[name])
+        setattr(state, name, value)
+    if reward and block_d:
+        state.D = 0.0
+    _apply_bounds(state, params)
+
+
 def depression_fraction(total: float, form: str = "clip", K: float = 1.0, n: float = 1.0) -> float:
     """Map the component sum onto a depression fraction in [0, 1).
 
@@ -196,6 +298,7 @@ def run_protocol(
     hold_min: float = 24.0 * 60.0,
     dt: float = C.DT_MIN,
     cs_fn=None,
+    method: str = "euler",
 ) -> dict:
     """Integrate one synapse.
 
@@ -214,17 +317,25 @@ def run_protocol(
     t = 0.0
     plateau_end = None
     n = int(np.ceil(t_stop / dt - 1e-12))
-    for _ in range(n):
+    for i in range(n):
+        # RK4 uses the step index so pulse edges do not drift. The default
+        # Euler path keeps the historical accumulated clock.
+        t_eval = (i * dt) if method == "rk4" else t
         if cs_fn is not None:
-            cs = float(cs_fn(t))
+            cs = float(cs_fn(t_eval))
         else:
             cs = 0.0
             for t0, t1 in intervals:
-                if t0 <= t < t1:
+                if t0 <= t_eval < t1:
                     cs = 1.0
                     break
-        block_d = bool(block is not None and block[0] <= t < block[1])
-        step_synapse(state, dt, cs, params, reward=reward, block_d=block_d)
+        block_d = bool(block is not None and block[0] <= t_eval < block[1])
+        if method == "rk4":
+            step_synapse_rk4(state, dt, cs, params, reward=reward, block_d=block_d)
+        elif method == "euler":
+            step_synapse(state, dt, cs, params, reward=reward, block_d=block_d)
+        else:
+            raise ValueError(method)
         t += dt
         if reward and state.D > 0.1:
             plateau_end = t
