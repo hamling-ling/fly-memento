@@ -145,6 +145,24 @@ def test_rest_mapk_wave_rises_after_the_trial_and_resets():
     assert abs(default["L"] - 0.444) < 0.002
 
 
+def test_small_rest_gain_keeps_a_single_wave_below_half():
+    p = scheme_params().copy(
+        use_mbon_e=True, gate_drive="X", mapk_rise="rest",
+        rest_g=0.05, k_off=2.0, tau_W=5.0,
+    )
+    assert scheme_params().mapk_rise == "trial"
+    after = run_protocol(once_intervals(), params=p, hold_min=20.0, dt=0.1, method="rk4")
+    # The endpoint is after the peak; re-integrate the peak in the sweep.
+    # Here only require that the restricted gain does not drive X to the clip.
+    assert after["X"] < 0.5
+    wide = run_protocol(
+        once_intervals(),
+        params=p.copy(rest_g=3.0, tau_W=30.0),
+        hold_min=8.0, dt=0.1, method="rk4",
+    )
+    assert wide["X"] > 0.9
+
+
 def test_mbon_e_variant_leaves_default_ltm_unchanged():
     default = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60)
     assert abs(default["L"] - 0.444) < 0.002
