@@ -43,6 +43,8 @@ class TaglessBrain:
         self.R_E = np.zeros(n, np.float64)
         self.R_PKA = np.zeros(n, np.float64)
         self.R_X = np.zeros(n, np.float64)
+        self.Trig = np.zeros(n, np.float64)
+        self.R_Trig = np.zeros(n, np.float64)
         self.R_C = np.zeros(n, np.float64)
         self.R_Q = np.zeros(n, np.float64)
         self.R_P = np.zeros(n, np.float64)
@@ -161,6 +163,16 @@ class TaglessBrain:
                 X += dt * (
                     -X / p.tau_W
                     + p.rest_g * PKA * (1.0 - u_on)
+                    - p.k_off * u_on * X
+                )
+            elif p.mapk_rise == "fixed":
+                Trig = self.R_Trig if reward else self.Trig
+                u_on = (np.asarray(u) > 0.0).astype(X.dtype)
+                Trig += dt * (p.k_R * u_on * (1.0 - Trig) - Trig / p.tau_R)
+                np.clip(Trig, 0.0, 1.0, out=Trig)
+                X += dt * (
+                    -X / p.tau_W
+                    + p.rest_g * Trig * (1.0 - u_on)
                     - p.k_off * u_on * X
                 )
             elif p.mapk_rise == "trial":

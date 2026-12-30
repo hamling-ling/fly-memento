@@ -81,6 +81,10 @@ class Params:
     mapk_rise: str = "trial"
     rest_g: float = 1.0
     k_off: float = 1.0
+    # Fixed-amplitude trigger. Used only when mapk_rise == "fixed".
+    # k_R is fast enough that a 1 min trial saturates the trigger.
+    k_R: float = 4.0
+    tau_R: float = 10.0
 
     def copy(self, **kwargs) -> "Params":
         return replace(self, **kwargs)
@@ -117,6 +121,7 @@ class SynapseState:
         self.h = 0.0
         self.G = 0.0
         self.E = 0.0
+        self.Trig = 0.0
 
     def expressed(self, params: Params) -> float:
         mid = self.Mtm if params.use_mtm else 0.0
@@ -180,6 +185,17 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
                 - p.k_off * u_on * state.X
             )
             state.X = _clip01(state.X + dt * d_x)
+        elif p.mapk_rise == "fixed":
+            u_on = 1.0 if u > 0.0 else 0.0
+            state.Trig = _clip01(
+                state.Trig + dt * (p.k_R * u_on * (1.0 - state.Trig) - state.Trig / p.tau_R)
+            )
+            d_x = (
+                -state.X / p.tau_W
+                + p.rest_g * state.Trig * (1.0 - u_on)
+                - p.k_off * u_on * state.X
+            )
+            state.X = _clip01(state.X + dt * d_x)
         elif p.mapk_rise == "trial":
             state.X = _clip01(state.X + dt * (-state.X / p.tau_W + u * (1.0 - state.X)))
         else:
@@ -222,7 +238,7 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
         state.L = max(0.0, state.L + dt * (-state.L / p.tau_L + p.k_L * state.S * state.P))
 
 
-_STATE_FIELDS = ("S", "Mtm", "A", "L", "PKA", "X", "C", "Q", "P", "D", "U", "h", "G", "E")
+_STATE_FIELDS = ("S", "Mtm", "A", "L", "PKA", "X", "C", "Q", "P", "D", "U", "h", "G", "E", "Trig")
 
 
 def _copy_state(state: SynapseState) -> SynapseState:
@@ -259,12 +275,21 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
     dM = (-state.Mtm / p.tau_M + p.k_M * state.S) if p.use_mtm else 0.0
     u = cs + (drive_d if reward else 0.0)
     dPKA = -state.PKA / p.tau_PKA + p.k_pka * state.S * (1.0 - state.PKA)
+    dTrig = 0.0
     if p.use_mapk:
         if p.mapk_rise == "rest":
             u_on = 1.0 if u > 0.0 else 0.0
             dX = (
                 -state.X / p.tau_W
                 + p.rest_g * state.PKA * (1.0 - u_on)
+                - p.k_off * u_on * state.X
+            )
+        elif p.mapk_rise == "fixed":
+            u_on = 1.0 if u > 0.0 else 0.0
+            dTrig = p.k_R * u_on * (1.0 - state.Trig) - state.Trig / p.tau_R
+            dX = (
+                -state.X / p.tau_W
+                + p.rest_g * state.Trig * (1.0 - u_on)
                 - p.k_off * u_on * state.X
             )
         elif p.mapk_rise == "trial":
@@ -309,6 +334,7 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
     return {
         "S": dS, "Mtm": dM, "A": dA, "L": dL, "PKA": dPKA, "X": dX,
         "C": dC, "Q": dQ, "P": dP, "D": dD, "U": dU, "h": dh, "G": dG, "E": dE,
+        "Trig": dTrig,
     }
 
 
@@ -325,6 +351,7 @@ def _apply_bounds(state: SynapseState, params: Params) -> None:
     state.h = max(0.0, state.h)
     state.G = _clip01(state.G)
     state.E = max(0.0, state.E)
+    state.Trig = _clip01(state.Trig)
     if params.use_mbon_e:
         state.A = max(0.0, state.A)
         state.L = 0.0

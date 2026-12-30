@@ -163,6 +163,21 @@ def test_small_rest_gain_keeps_a_single_wave_below_half():
     assert wide["X"] > 0.9
 
 
+def test_fixed_wave_peaks_after_the_trial_and_resets():
+    p = scheme_params().copy(
+        mapk_rise="fixed", rest_g=0.08, tau_R=10.0, tau_W=10.0, k_off=4.0, k_R=4.0,
+    )
+    assert scheme_params().mapk_rise == "trial"
+    during = run_protocol(once_intervals(), params=p, hold_min=0.0, dt=0.1, method="rk4")
+    later = run_protocol(once_intervals(), params=p, hold_min=10.0, dt=0.1, method="rk4")
+    assert during["X"] < later["X"]
+    reset = run_protocol([(0.0, 1.0), (15.5, 16.0)], params=p, hold_min=0.0, dt=0.1, method="rk4")
+    before = run_protocol(once_intervals(), params=p, hold_min=14.5, dt=0.1, method="rk4")
+    assert reset["X"] < 0.2 * before["X"]
+    default = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60)
+    assert abs(default["L"] - 0.444) < 0.002
+
+
 def test_mbon_e_variant_leaves_default_ltm_unchanged():
     default = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60)
     assert abs(default["L"] - 0.444) < 0.002
