@@ -102,6 +102,11 @@ class Params:
     # Absolute-time windows, minutes from protocol start. None means open.
     din_block: tuple[float, float] | None = None
     b_block: tuple[float, float] | None = None
+    # Slow-B variant. Off by default, so the previous Bx loop is unchanged.
+    # When on, CRTC charging and B induction require protein synthesis,
+    # and B has an extra leak bx_leak.
+    bx_slow: bool = False
+    bx_leak: float = 0.0
 
     def copy(self, **kwargs) -> "Params":
         return replace(self, **kwargs)
@@ -256,12 +261,20 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
                 if state.B > 0.0:
                     ratio = (state.B / p.bx_K) ** p.bx_n
                     hill = ratio / (ratio + 1.0)
-                state.Crtc = _clip01(state.Crtc + dt * (p.k_crtc * gate * (1.0 - state.Crtc) - state.Crtc / p.tau_crtc))
+                charge = p.k_crtc * gate * (1.0 - state.Crtc)
+                induce = p.k_in * d_in * (1.0 - state.B)
+                leak = 0.0
+                if p.bx_slow:
+                    charge *= synth
+                    induce *= synth
+                    leak = p.bx_leak * state.B
+                state.Crtc = _clip01(state.Crtc + dt * (charge - state.Crtc / p.tau_crtc))
                 state.B = _clip01(
                     state.B + dt * (
-                        p.k_in * d_in * (1.0 - state.B)
+                        induce
                         + p.k_self * hill * (1.0 - state.B)
                         - state.B / p.tau_B
+                        - leak
                     )
                 )
             else:
@@ -378,11 +391,19 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
                 if state.B > 0.0:
                     ratio = (state.B / p.bx_K) ** p.bx_n
                     hill = ratio / (ratio + 1.0)
-                dCrtc = p.k_crtc * gate * (1.0 - state.Crtc) - state.Crtc / p.tau_crtc
+                charge = p.k_crtc * gate * (1.0 - state.Crtc)
+                induce = p.k_in * d_in * (1.0 - state.B)
+                leak = 0.0
+                if p.bx_slow:
+                    charge *= synth
+                    induce *= synth
+                    leak = p.bx_leak * state.B
+                dCrtc = charge - state.Crtc / p.tau_crtc
                 dB = (
-                    p.k_in * d_in * (1.0 - state.B)
+                    induce
                     + p.k_self * hill * (1.0 - state.B)
                     - state.B / p.tau_B
+                    - leak
                 )
             if p.bx_mode == "e":
                 dE += p.k_EB * state.B * (1.0 - state.E)

@@ -178,6 +178,11 @@ def test_fixed_wave_peaks_after_the_trial_and_resets():
     assert abs(default["L"] - 0.444) < 0.002
 
 
+def test_slow_bx_is_off_by_default():
+    assert scheme_params().bx_slow is False
+    assert scheme_params().use_bx_loop is False
+
+
 def test_bx_loop_off_by_default():
     assert scheme_params().use_bx_loop is False
     default = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60)
