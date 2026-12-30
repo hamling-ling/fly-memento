@@ -72,6 +72,9 @@ class Params:
     tau_E: float = C.TAU_L
     # 0 leaves A unerased. Positive values erase A in proportion to the gate.
     k_x_gate: float = 0.0
+    # "S": previous formation gate, driven by S. "X": driven by the MAPK state.
+    # Default stays "S", so the earlier MBON variant is unchanged.
+    gate_drive: str = "S"
 
     def copy(self, **kwargs) -> "Params":
         return replace(self, **kwargs)
@@ -181,7 +184,10 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
 
     if p.use_mbon_e:
         gate = creb_gate(state.G, p)
-        state.G = _clip01(state.G + dt * (-state.G / p.tau_G + p.k_G * state.S * (1.0 - state.G)))
+        drive_g = state.X if p.gate_drive == "X" else state.S
+        if p.gate_drive not in ("S", "X"):
+            raise ValueError(p.gate_drive)
+        state.G = _clip01(state.G + dt * (-state.G / p.tau_G + p.k_G * drive_g * (1.0 - state.G)))
         synth = 1.0 if p.protein_synthesis else 0.0
         state.E = max(0.0, state.E + dt * (-state.E / p.tau_E + p.k_E * state.S * gate * synth))
         state.A = max(0.0, state.A + dt * (-state.A / p.tau_A + p.k_A * state.S - p.k_x_gate * gate * state.A))
@@ -253,7 +259,10 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
     if p.use_mbon_e:
         gate = creb_gate(state.G, p)
         synth = 1.0 if p.protein_synthesis else 0.0
-        dG = -state.G / p.tau_G + p.k_G * state.S * (1.0 - state.G)
+        drive_g = state.X if p.gate_drive == "X" else state.S
+        if p.gate_drive not in ("S", "X"):
+            raise ValueError(p.gate_drive)
+        dG = -state.G / p.tau_G + p.k_G * drive_g * (1.0 - state.G)
         dE = -state.E / p.tau_E + p.k_E * state.S * gate * synth
         dA = -state.A / p.tau_A + p.k_A * state.S - p.k_x_gate * gate * state.A
         dL = 0.0

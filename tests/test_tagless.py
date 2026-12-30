@@ -105,6 +105,29 @@ def test_reward_block_early_hurts_and_late_block_does_not():
     assert 60.0 <= reward["plateau_end"] <= 360.0
 
 
+def test_mapk_driven_gate_uses_x_not_s():
+    base = scheme_params().copy(use_mbon_e=True, gate_drive="X", k_G=0.2, tau_G=180.0)
+    spaced = run_protocol(spaced_intervals(), params=base, hold_min=0.0, dt=0.1, method="rk4")
+    massed = run_protocol(massed_intervals(), params=base, hold_min=0.0, dt=0.1, method="rk4")
+    assert spaced["G"] > 0.0
+    assert massed["G"] > 0.0
+    # Default S-driven gate is unchanged when gate_drive is left at S.
+    old = run_protocol(
+        spaced_intervals(),
+        params=scheme_params().copy(use_mbon_e=True, k_G=0.2, tau_G=180.0),
+        hold_min=0.0, dt=0.1, method="rk4",
+    )
+    assert old["G"] != spaced["G"]
+    assert scheme_params().gate_drive == "S"
+    wave = run_protocol(
+        spaced_intervals(),
+        params=base.copy(mapk_mode="wave"),
+        hold_min=0.0, dt=0.1, method="rk4",
+    )
+    assert abs(wave["G"] - spaced["G"]) < 1e-12
+    assert abs(wave["X"] - spaced["X"]) < 1e-12
+
+
 def test_mbon_e_variant_leaves_default_ltm_unchanged():
     default = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60)
     assert abs(default["L"] - 0.444) < 0.002
