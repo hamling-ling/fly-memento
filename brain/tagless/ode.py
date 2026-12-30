@@ -107,6 +107,9 @@ class Params:
     # and B has an extra leak bx_leak.
     bx_slow: bool = False
     bx_leak: float = 0.0
+    # Delayed E. Off by default. When on, E is driven by the gate after
+    # the trial ends, not by S during the trial. No new state variable.
+    e_delay: bool = False
 
     def copy(self, **kwargs) -> "Params":
         return replace(self, **kwargs)
@@ -252,7 +255,12 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
             raise ValueError(p.gate_drive)
         state.G = _clip01(state.G + dt * (-state.G / p.tau_G + p.k_G * drive_g * (1.0 - state.G)))
         synth = 1.0 if p.protein_synthesis else 0.0
-        d_e = -state.E / p.tau_E + p.k_E * state.S * gate * synth
+        if p.e_delay:
+            u_now = cs + (state.D if reward else 0.0)
+            drive_e = gate * (0.0 if u_now > 0.0 else 1.0)
+        else:
+            drive_e = state.S * gate
+        d_e = -state.E / p.tau_E + p.k_E * drive_e * synth
         if p.use_bx_loop:
             blocked_b = _in_window(state.t, p.b_block)
             d_in = 0.0 if _in_window(state.t, p.din_block) else state.Crtc
@@ -378,7 +386,11 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
         if p.gate_drive not in ("S", "X"):
             raise ValueError(p.gate_drive)
         dG = -state.G / p.tau_G + p.k_G * drive_g * (1.0 - state.G)
-        dE = -state.E / p.tau_E + p.k_E * state.S * gate * synth
+        if p.e_delay:
+            drive_e = gate * (0.0 if u > 0.0 else 1.0)
+        else:
+            drive_e = state.S * gate
+        dE = -state.E / p.tau_E + p.k_E * drive_e * synth
         dA = -state.A / p.tau_A + p.k_A * state.S - p.k_x_gate * gate * state.A
         dB = 0.0
         dCrtc = 0.0
