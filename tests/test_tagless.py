@@ -125,6 +125,12 @@ def test_mbon_e_is_blocked_by_protein_synthesis_inhibition_and_creb_block():
     assert cxm["E"] == 0.0
     assert blocked["E"] == 0.0
     assert cxm["A"] > 0.0
+    # The gate acts on formation only. After G has decayed, formed E still
+    # contributes to the readout.
+    late = run_protocol(spaced_intervals(), params=p, hold_min=7 * 24 * 60, dt=0.1, method="rk4")
+    assert late["G"] < 0.05
+    assert late["E"] > 0.0
+    assert abs(late["total"] - (late["S"] + late["Mtm"] + late["A"] + late["E"])) < 1e-9
 
 
 def test_immediate_learning_exceeds_spaced_24h_avoidance():

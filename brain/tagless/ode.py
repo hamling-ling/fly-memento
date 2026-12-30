@@ -60,7 +60,7 @@ class Params:
     mapk_mode: str = "stimulus"
     # MBON-side long-term component. Off by default, so P and L stay.
     # When on, P and L are not formed. E is the long-term component.
-    # G is a slow CREB-like gate. The readout uses gate(G) * E.
+    # G is a slow CREB-like gate on E formation. The readout uses E itself.
     use_mbon_e: bool = False
     use_creb_gate: bool = True
     creb_block: bool = False
@@ -112,7 +112,7 @@ class SynapseState:
     def expressed(self, params: Params) -> float:
         mid = self.Mtm if params.use_mtm else 0.0
         if params.use_mbon_e:
-            return self.S + mid + self.A + creb_gate(self.G, params) * self.E
+            return self.S + mid + self.A + self.E
         return self.S + mid + self.A + self.L
 
 
