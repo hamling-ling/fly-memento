@@ -156,7 +156,17 @@ class TaglessBrain:
         PKA += dt * (-PKA / p.tau_PKA + p.k_pka * s_drive * (1.0 - PKA))
         np.clip(PKA, 0.0, 1.0, out=PKA)
         if p.use_mapk:
-            X += dt * (-X / p.tau_W + u * (1.0 - X))
+            if p.mapk_rise == "rest":
+                u_on = (np.asarray(u) > 0.0).astype(X.dtype)
+                X += dt * (
+                    -X / p.tau_W
+                    + p.rest_g * PKA * (1.0 - u_on)
+                    - p.k_off * u_on * X
+                )
+            elif p.mapk_rise == "trial":
+                X += dt * (-X / p.tau_W + u * (1.0 - X))
+            else:
+                raise ValueError(p.mapk_rise)
             np.clip(X, 0.0, 1.0, out=X)
             if p.mapk_mode == "wave":
                 drive_c = p.pka_share * p.k_C * PKA + p.g_mapk * X

@@ -128,6 +128,23 @@ def test_mapk_driven_gate_uses_x_not_s():
     assert abs(wave["X"] - spaced["X"]) < 1e-12
 
 
+def test_rest_mapk_wave_rises_after_the_trial_and_resets():
+    p = scheme_params().copy(
+        use_mbon_e=True, gate_drive="X", mapk_rise="rest",
+        rest_g=1.5, k_off=2.0, tau_W=15.0, k_G=0.05, tau_G=360.0,
+    )
+    assert scheme_params().mapk_rise == "trial"
+    during = run_protocol(once_intervals(), params=p, hold_min=0.0, dt=0.1, method="rk4")
+    after = run_protocol(once_intervals(), params=p, hold_min=8.0, dt=0.1, method="rk4")
+    assert after["X"] > during["X"]
+    # A second trial starts while the rest wave is up, and X falls during it.
+    second = run_protocol(spaced_intervals(n=2, rest=15.0), params=p, hold_min=0.0, dt=0.1, method="rk4")
+    before_second = run_protocol(once_intervals(), params=p, hold_min=15.0, dt=0.1, method="rk4")
+    assert second["X"] < before_second["X"]
+    default = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60)
+    assert abs(default["L"] - 0.444) < 0.002
+
+
 def test_mbon_e_variant_leaves_default_ltm_unchanged():
     default = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60)
     assert abs(default["L"] - 0.444) < 0.002

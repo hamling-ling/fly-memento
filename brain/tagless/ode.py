@@ -75,6 +75,12 @@ class Params:
     # "S": previous formation gate, driven by S. "X": driven by the MAPK state.
     # Default stays "S", so the earlier MBON variant is unchanged.
     gate_drive: str = "S"
+    # "trial": X rises while u is on, the earlier MAPK equation.
+    # "rest": X rises only while u is off, driven by the PKA residual,
+    # and a trial resets X. Default stays "trial".
+    mapk_rise: str = "trial"
+    rest_g: float = 1.0
+    k_off: float = 1.0
 
     def copy(self, **kwargs) -> "Params":
         return replace(self, **kwargs)
@@ -166,7 +172,18 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
 
     state.PKA = _clip01(state.PKA + dt * (-state.PKA / p.tau_PKA + p.k_pka * state.S * (1.0 - state.PKA)))
     if p.use_mapk:
-        state.X = _clip01(state.X + dt * (-state.X / p.tau_W + u * (1.0 - state.X)))
+        if p.mapk_rise == "rest":
+            u_on = 1.0 if u > 0.0 else 0.0
+            d_x = (
+                -state.X / p.tau_W
+                + p.rest_g * state.PKA * (1.0 - u_on)
+                - p.k_off * u_on * state.X
+            )
+            state.X = _clip01(state.X + dt * d_x)
+        elif p.mapk_rise == "trial":
+            state.X = _clip01(state.X + dt * (-state.X / p.tau_W + u * (1.0 - state.X)))
+        else:
+            raise ValueError(p.mapk_rise)
         if p.mapk_mode == "wave":
             drive_c = p.pka_share * p.k_C * state.PKA + p.g_mapk * state.X
         elif p.mapk_mode == "stimulus":
@@ -243,7 +260,17 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
     u = cs + (drive_d if reward else 0.0)
     dPKA = -state.PKA / p.tau_PKA + p.k_pka * state.S * (1.0 - state.PKA)
     if p.use_mapk:
-        dX = -state.X / p.tau_W + u * (1.0 - state.X)
+        if p.mapk_rise == "rest":
+            u_on = 1.0 if u > 0.0 else 0.0
+            dX = (
+                -state.X / p.tau_W
+                + p.rest_g * state.PKA * (1.0 - u_on)
+                - p.k_off * u_on * state.X
+            )
+        elif p.mapk_rise == "trial":
+            dX = -state.X / p.tau_W + u * (1.0 - state.X)
+        else:
+            raise ValueError(p.mapk_rise)
         if p.mapk_mode == "wave":
             drive_c = p.pka_share * p.k_C * state.PKA + p.g_mapk * state.X
         elif p.mapk_mode == "stimulus":
