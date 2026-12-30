@@ -85,6 +85,23 @@ class Params:
     # k_R is fast enough that a 1 min trial saturates the trigger.
     k_R: float = 4.0
     tau_R: float = 10.0
+    # Bx-like maintenance loop. Off by default.
+    # G itself is near baseline by 1 day, so the CRTC-phase drive is a
+    # separate slow variable, used only when use_bx_loop is on.
+    use_bx_loop: bool = False
+    bx_mode: str = "e"
+    k_in: float = 0.0
+    k_self: float = 0.0
+    bx_K: float = 0.3
+    bx_n: float = 2.0
+    tau_B: float = 12.0 * 60.0
+    k_EB: float = 0.0
+    w_B: float = 0.0
+    k_crtc: float = 0.01
+    tau_crtc: float = 2.0 * 24.0 * 60.0
+    # Absolute-time windows, minutes from protocol start. None means open.
+    din_block: tuple[float, float] | None = None
+    b_block: tuple[float, float] | None = None
 
     def copy(self, **kwargs) -> "Params":
         return replace(self, **kwargs)
@@ -122,11 +139,15 @@ class SynapseState:
         self.G = 0.0
         self.E = 0.0
         self.Trig = 0.0
+        self.B = 0.0
+        self.Crtc = 0.0
+        self.t = 0.0
 
     def expressed(self, params: Params) -> float:
         mid = self.Mtm if params.use_mtm else 0.0
         if params.use_mbon_e:
-            return self.S + mid + self.A + self.E
+            extra = params.w_B * self.B if params.use_bx_loop and params.bx_mode == "readout" else 0.0
+            return self.S + mid + self.A + self.E + extra
         return self.S + mid + self.A + self.L
 
 
@@ -138,6 +159,10 @@ def creb_gate(g: float, params: Params) -> float:
         return 0.0
     ratio = (g / params.gate_theta) ** params.gate_n
     return float(ratio / (ratio + 1.0))
+
+
+def _in_window(t: float, window: tuple[float, float] | None) -> bool:
+    return window is not None and window[0] <= t < window[1]
 
 
 def _clip01(x: float) -> float:
@@ -222,8 +247,30 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
             raise ValueError(p.gate_drive)
         state.G = _clip01(state.G + dt * (-state.G / p.tau_G + p.k_G * drive_g * (1.0 - state.G)))
         synth = 1.0 if p.protein_synthesis else 0.0
-        state.E = max(0.0, state.E + dt * (-state.E / p.tau_E + p.k_E * state.S * gate * synth))
+        d_e = -state.E / p.tau_E + p.k_E * state.S * gate * synth
+        if p.use_bx_loop:
+            blocked_b = _in_window(state.t, p.b_block)
+            d_in = 0.0 if _in_window(state.t, p.din_block) else state.Crtc
+            if not blocked_b:
+                hill = 0.0
+                if state.B > 0.0:
+                    ratio = (state.B / p.bx_K) ** p.bx_n
+                    hill = ratio / (ratio + 1.0)
+                state.Crtc = _clip01(state.Crtc + dt * (p.k_crtc * gate * (1.0 - state.Crtc) - state.Crtc / p.tau_crtc))
+                state.B = _clip01(
+                    state.B + dt * (
+                        p.k_in * d_in * (1.0 - state.B)
+                        + p.k_self * hill * (1.0 - state.B)
+                        - state.B / p.tau_B
+                    )
+                )
+            else:
+                state.B = _clip01(state.B + dt * (-state.B / p.tau_B))
+            if p.bx_mode == "e":
+                d_e += p.k_EB * state.B * (1.0 - state.E)
+        state.E = max(0.0, state.E + dt * d_e)
         state.A = max(0.0, state.A + dt * (-state.A / p.tau_A + p.k_A * state.S - p.k_x_gate * gate * state.A))
+        state.t += dt
         state.L = 0.0
         state.P = 0.0
     elif p.use_capacity:
@@ -236,15 +283,18 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
     else:
         state.A = max(0.0, state.A + dt * (-state.A / p.tau_A + p.k_A * state.S - p.k_x * state.P * state.A))
         state.L = max(0.0, state.L + dt * (-state.L / p.tau_L + p.k_L * state.S * state.P))
+    if not p.use_mbon_e:
+        state.t += dt
 
 
-_STATE_FIELDS = ("S", "Mtm", "A", "L", "PKA", "X", "C", "Q", "P", "D", "U", "h", "G", "E", "Trig")
+_STATE_FIELDS = ("S", "Mtm", "A", "L", "PKA", "X", "C", "Q", "P", "D", "U", "h", "G", "E", "Trig", "B", "Crtc")
 
 
 def _copy_state(state: SynapseState) -> SynapseState:
     other = SynapseState()
     for name in _STATE_FIELDS:
         setattr(other, name, getattr(state, name))
+    other.t = state.t
     return other
 
 
@@ -317,6 +367,25 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
         dG = -state.G / p.tau_G + p.k_G * drive_g * (1.0 - state.G)
         dE = -state.E / p.tau_E + p.k_E * state.S * gate * synth
         dA = -state.A / p.tau_A + p.k_A * state.S - p.k_x_gate * gate * state.A
+        dB = 0.0
+        dCrtc = 0.0
+        if p.use_bx_loop:
+            d_in = 0.0 if _in_window(state.t, p.din_block) else state.Crtc
+            if _in_window(state.t, p.b_block):
+                dB = -state.B / p.tau_B
+            else:
+                hill = 0.0
+                if state.B > 0.0:
+                    ratio = (state.B / p.bx_K) ** p.bx_n
+                    hill = ratio / (ratio + 1.0)
+                dCrtc = p.k_crtc * gate * (1.0 - state.Crtc) - state.Crtc / p.tau_crtc
+                dB = (
+                    p.k_in * d_in * (1.0 - state.B)
+                    + p.k_self * hill * (1.0 - state.B)
+                    - state.B / p.tau_B
+                )
+            if p.bx_mode == "e":
+                dE += p.k_EB * state.B * (1.0 - state.E)
         dL = 0.0
         dP = 0.0
     elif p.use_capacity:
@@ -326,15 +395,21 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
         dL = -state.L / p.tau_L + p.k_L * state.S * state.P * l_room
         dG = 0.0
         dE = 0.0
+        dB = 0.0
+        dCrtc = 0.0
     else:
         dA = -state.A / p.tau_A + p.k_A * state.S - p.k_x * state.P * state.A
         dL = -state.L / p.tau_L + p.k_L * state.S * state.P
         dG = 0.0
         dE = 0.0
+        dB = 0.0
+        dCrtc = 0.0
     return {
         "S": dS, "Mtm": dM, "A": dA, "L": dL, "PKA": dPKA, "X": dX,
         "C": dC, "Q": dQ, "P": dP, "D": dD, "U": dU, "h": dh, "G": dG, "E": dE,
         "Trig": dTrig,
+        "B": dB,
+        "Crtc": dCrtc,
     }
 
 
@@ -352,6 +427,8 @@ def _apply_bounds(state: SynapseState, params: Params) -> None:
     state.G = _clip01(state.G)
     state.E = max(0.0, state.E)
     state.Trig = _clip01(state.Trig)
+    state.B = _clip01(state.B)
+    state.Crtc = _clip01(state.Crtc)
     if params.use_mbon_e:
         state.A = max(0.0, state.A)
         state.L = 0.0
@@ -387,6 +464,7 @@ def step_synapse_rk4(state: SynapseState, dt: float, cs: float, params: Params, 
     for name in _STATE_FIELDS:
         value = getattr(y0, name) + (dt / 6.0) * (k1[name] + 2.0 * k2[name] + 2.0 * k3[name] + k4[name])
         setattr(state, name, value)
+    state.t = y0.t + dt
     if reward and block_d:
         state.D = 0.0
     _apply_bounds(state, params)
@@ -483,6 +561,8 @@ def run_protocol(
         "L": state.L,
         "E": state.E,
         "G": state.G,
+        "B": state.B,
+        "Crtc": state.Crtc,
         "P": state.P,
         "X": state.X,
         "D": state.D,

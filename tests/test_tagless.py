@@ -178,6 +178,13 @@ def test_fixed_wave_peaks_after_the_trial_and_resets():
     assert abs(default["L"] - 0.444) < 0.002
 
 
+def test_bx_loop_off_by_default():
+    assert scheme_params().use_bx_loop is False
+    default = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60)
+    assert abs(default["L"] - 0.444) < 0.002
+    assert default["B"] == 0.0
+
+
 def test_mbon_e_variant_leaves_default_ltm_unchanged():
     default = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60)
     assert abs(default["L"] - 0.444) < 0.002
