@@ -110,6 +110,11 @@ class Params:
     # Delayed E. Off by default. When on, E is driven by the gate after
     # the trial ends, not by S during the trial. No new state variable.
     e_delay: bool = False
+    # Wu-window E. Off by default. When on, E is driven by the CRTC-phase
+    # drive after the trial ends, not by the gate directly. No new state.
+    # "crtc": drive = Crtc. "crtc2": drive = Crtc^2.
+    e_wu: bool = False
+    e_wu_drive: str = "crtc"
 
     def copy(self, **kwargs) -> "Params":
         return replace(self, **kwargs)
@@ -255,9 +260,16 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
             raise ValueError(p.gate_drive)
         state.G = _clip01(state.G + dt * (-state.G / p.tau_G + p.k_G * drive_g * (1.0 - state.G)))
         synth = 1.0 if p.protein_synthesis else 0.0
-        if p.e_delay:
-            u_now = cs + (state.D if reward else 0.0)
-            drive_e = gate * (0.0 if u_now > 0.0 else 1.0)
+        rest = 0.0 if (cs + (state.D if reward else 0.0)) > 0.0 else 1.0
+        if p.e_wu:
+            if p.e_wu_drive == "crtc":
+                drive_e = state.Crtc * rest
+            elif p.e_wu_drive == "crtc2":
+                drive_e = state.Crtc * state.Crtc * rest
+            else:
+                raise ValueError(p.e_wu_drive)
+        elif p.e_delay:
+            drive_e = gate * rest
         else:
             drive_e = state.S * gate
         d_e = -state.E / p.tau_E + p.k_E * drive_e * synth
@@ -386,8 +398,16 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
         if p.gate_drive not in ("S", "X"):
             raise ValueError(p.gate_drive)
         dG = -state.G / p.tau_G + p.k_G * drive_g * (1.0 - state.G)
-        if p.e_delay:
-            drive_e = gate * (0.0 if u > 0.0 else 1.0)
+        rest = 0.0 if u > 0.0 else 1.0
+        if p.e_wu:
+            if p.e_wu_drive == "crtc":
+                drive_e = state.Crtc * rest
+            elif p.e_wu_drive == "crtc2":
+                drive_e = state.Crtc * state.Crtc * rest
+            else:
+                raise ValueError(p.e_wu_drive)
+        elif p.e_delay:
+            drive_e = gate * rest
         else:
             drive_e = state.S * gate
         dE = -state.E / p.tau_E + p.k_E * drive_e * synth

@@ -178,8 +178,73 @@ def test_fixed_wave_peaks_after_the_trial_and_resets():
     assert abs(default["L"] - 0.444) < 0.002
 
 
+def test_wu_window_e_is_off_by_default():
+    assert scheme_params().e_wu is False
+    assert scheme_params().e_delay is False
+
+
 def test_delayed_e_is_off_by_default():
     assert scheme_params().e_delay is False
+
+
+def test_wu_window_e_is_small_at_3h_and_grows_by_16h():
+    from sim.tagless.criteria_slow_bx import (
+        GATE_N,
+        GATE_THETA,
+        K_A_REP,
+        K_G,
+        K_OFF,
+        REST_G,
+        TAU_G,
+        TAU_R,
+        TAU_W,
+    )
+
+    p = scheme_params().copy(
+        use_mbon_e=True,
+        gate_drive="X",
+        mapk_rise="fixed",
+        rest_g=REST_G,
+        tau_R=TAU_R,
+        tau_W=TAU_W,
+        k_off=K_OFF,
+        k_G=K_G,
+        tau_G=TAU_G,
+        gate_theta=GATE_THETA,
+        gate_n=GATE_N,
+        k_A=K_A_REP,
+        k_M=0.002,
+        tau_M=120.0,
+        tau_A=48 * 60,
+        k_E=0.004,
+        tau_E=2 * 24 * 60,
+        e_wu=True,
+        e_wu_drive="crtc2",
+        use_bx_loop=True,
+        bx_slow=True,
+        bx_leak=1e-5,
+        k_in=0.0004,
+        k_self=0.0006,
+        bx_n=4.0,
+        tau_B=2 * 24 * 60,
+        k_crtc=0.001,
+        tau_crtc=4 * 24 * 60,
+        readout="clip",
+    )
+    early = run_protocol(spaced_intervals(), params=p, hold_min=3 * 60, dt=0.1, method="rk4")
+    late = run_protocol(spaced_intervals(), params=p, hold_min=16 * 60, dt=0.1, method="rk4")
+    blocked = run_protocol(
+        spaced_intervals(),
+        params=p.copy(protein_synthesis=False),
+        hold_min=16 * 60,
+        dt=0.1,
+        method="rk4",
+    )
+    assert early["E"] < 0.05
+    assert late["E"] > early["E"]
+    assert blocked["E"] == 0.0
+    default = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60)
+    assert abs(default["L"] - 0.444) < 0.002
 
 
 def test_delayed_e_stays_small_at_3h_and_grows_by_16h():
