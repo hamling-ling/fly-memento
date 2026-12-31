@@ -121,6 +121,14 @@ class Params:
     # A B block does not freeze the CRTC-phase drive.
     e_wu_b: bool = False
     e_repl_half: float = 0.15
+    # Delayed saturating M. Off by default.
+    # P_M is the precursor. M is driven by P_M and saturates at M_max.
+    use_delayed_m: bool = False
+    tau_Pm: float = 30.0
+    k_Pm: float = 1.0
+    M_max: float = 0.45
+    # Saturating A. Off by default. Uses A_max only when this flag is on.
+    use_sat_a: bool = False
 
     def copy(self, **kwargs) -> "Params":
         return replace(self, **kwargs)
@@ -145,6 +153,7 @@ class SynapseState:
     def __init__(self):
         self.S = 0.0
         self.Mtm = 0.0
+        self.Pm = 0.0
         self.A = 0.0
         self.L = 0.0
         self.PKA = 0.0
@@ -212,7 +221,12 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
 
     state.S = max(0.0, state.S + dt * (-state.S / p.tau_S + cs + maint))
     if p.use_mtm:
-        state.Mtm = max(0.0, state.Mtm + dt * (-state.Mtm / p.tau_M + p.k_M * state.S))
+        if p.use_delayed_m:
+            state.Pm = max(0.0, state.Pm + dt * (-state.Pm / p.tau_Pm + p.k_Pm * state.S))
+            room = 1.0 - state.Mtm / p.M_max
+            state.Mtm = min(p.M_max, max(0.0, state.Mtm + dt * (-state.Mtm / p.tau_M + p.k_M * state.Pm * room)))
+        else:
+            state.Mtm = max(0.0, state.Mtm + dt * (-state.Mtm / p.tau_M + p.k_M * state.S))
 
     # Literal reading of the 2026-12-26 scheme: u = cs + D.
     # Punishment has D = 0, so u = cs. During a reward plateau D can
@@ -318,7 +332,12 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
                     repl *= state.E / (state.E + p.e_repl_half)
                 d_e += repl
         state.E = max(0.0, state.E + dt * d_e)
-        state.A = max(0.0, state.A + dt * (-state.A / p.tau_A + p.k_A * state.S - p.k_x_gate * gate * state.A))
+        a_drive = p.k_A * state.S
+        if p.use_sat_a:
+            a_drive *= max(0.0, 1.0 - state.A / p.A_max)
+        state.A = max(0.0, state.A + dt * (-state.A / p.tau_A + a_drive - p.k_x_gate * gate * state.A))
+        if p.use_sat_a:
+            state.A = min(p.A_max, state.A)
         state.t += dt
         state.L = 0.0
         state.P = 0.0
@@ -336,7 +355,7 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
         state.t += dt
 
 
-_STATE_FIELDS = ("S", "Mtm", "A", "L", "PKA", "X", "C", "Q", "P", "D", "U", "h", "G", "E", "Trig", "B", "Crtc")
+_STATE_FIELDS = ("S", "Mtm", "A", "L", "PKA", "X", "C", "Q", "P", "D", "U", "h", "G", "E", "Trig", "B", "Crtc", "Pm")
 
 
 def _copy_state(state: SynapseState) -> SynapseState:
@@ -371,7 +390,16 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
         dU = 0.0
         dh = 0.0
     dS = -state.S / p.tau_S + cs + maint
-    dM = (-state.Mtm / p.tau_M + p.k_M * state.S) if p.use_mtm else 0.0
+    if p.use_mtm and p.use_delayed_m:
+        dP_M = -state.Pm / p.tau_Pm + p.k_Pm * state.S
+        room = 1.0 - state.Mtm / p.M_max
+        dM = -state.Mtm / p.tau_M + p.k_M * state.Pm * room
+    elif p.use_mtm:
+        dP_M = 0.0
+        dM = -state.Mtm / p.tau_M + p.k_M * state.S
+    else:
+        dP_M = 0.0
+        dM = 0.0
     u = cs + (drive_d if reward else 0.0)
     dPKA = -state.PKA / p.tau_PKA + p.k_pka * state.S * (1.0 - state.PKA)
     dTrig = 0.0
@@ -429,7 +457,10 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
         else:
             drive_e = state.S * gate
         dE = -state.E / p.tau_E + p.k_E * drive_e * synth
-        dA = -state.A / p.tau_A + p.k_A * state.S - p.k_x_gate * gate * state.A
+        a_drive = p.k_A * state.S
+        if p.use_sat_a:
+            a_drive *= max(0.0, 1.0 - state.A / p.A_max)
+        dA = -state.A / p.tau_A + a_drive - p.k_x_gate * gate * state.A
         dB = 0.0
         dCrtc = 0.0
         if p.use_bx_loop:
@@ -489,12 +520,16 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
         "Trig": dTrig,
         "B": dB,
         "Crtc": dCrtc,
+        "Pm": dP_M,
     }
 
 
 def _apply_bounds(state: SynapseState, params: Params) -> None:
     state.S = max(0.0, state.S)
     state.Mtm = max(0.0, state.Mtm)
+    state.Pm = max(0.0, state.Pm)
+    if params.use_delayed_m:
+        state.Mtm = min(params.M_max, state.Mtm)
     state.PKA = _clip01(state.PKA)
     state.X = _clip01(state.X)
     state.C = _clip01(state.C)
@@ -510,6 +545,8 @@ def _apply_bounds(state: SynapseState, params: Params) -> None:
     state.Crtc = _clip01(state.Crtc)
     if params.use_mbon_e:
         state.A = max(0.0, state.A)
+        if params.use_sat_a:
+            state.A = min(params.A_max, state.A)
         state.L = 0.0
         state.P = 0.0
     elif params.use_capacity:
@@ -636,6 +673,7 @@ def run_protocol(
     return {
         "S": state.S,
         "Mtm": state.Mtm,
+        "Pm": state.Pm,
         "A": state.A,
         "L": state.L,
         "E": state.E,

@@ -178,6 +178,12 @@ def test_fixed_wave_peaks_after_the_trial_and_resets():
     assert abs(default["L"] - 0.444) < 0.002
 
 
+def test_delayed_saturating_m_is_off_by_default():
+    assert scheme_params().use_delayed_m is False
+    assert scheme_params().use_sat_a is False
+    assert scheme_params().tau_P == 90.0
+
+
 def test_wu_window_e_is_off_by_default():
     assert scheme_params().e_wu is False
     assert scheme_params().e_wu_b is False
