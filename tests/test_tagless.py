@@ -180,11 +180,42 @@ def test_fixed_wave_peaks_after_the_trial_and_resets():
 
 def test_wu_window_e_is_off_by_default():
     assert scheme_params().e_wu is False
+    assert scheme_params().e_wu_b is False
     assert scheme_params().e_delay is False
 
 
 def test_delayed_e_is_off_by_default():
     assert scheme_params().e_delay is False
+
+
+def test_wu_b_replenishment_keeps_early_e_small():
+    from sim.tagless.sweep_wu_b import _params
+
+    p = _params({
+        "bx_mode": "e",
+        "gain": 0.0006,
+        "tau_crtc": 4 * 24 * 60,
+        "k_crtc": 0.001,
+        "k_in": 0.0004,
+        "k_self": 0.0003,
+        "bx_n": 4.0,
+        "tau_B": 4 * 24 * 60,
+        "bx_K": 0.3,
+        "bx_leak": 1e-5,
+        "e_wu_drive": "crtc2",
+        "tau_E": 2 * 24 * 60,
+        "k_E": 0.006,
+        "k_M": 0.002,
+        "k_A": 0.0015,
+        "tau_M": 120.0,
+        "tau_A": 48 * 60,
+    })
+    early = run_protocol(spaced_intervals(), params=p, hold_min=3 * 60, dt=0.1, method="rk4")
+    late = run_protocol(spaced_intervals(), params=p, hold_min=16 * 60, dt=0.1, method="rk4")
+    assert early["E"] < 0.05
+    assert late["E"] > early["E"]
+    default = run_protocol(spaced_intervals(), params=scheme_params(), hold_min=24 * 60)
+    assert abs(default["L"] - 0.444) < 0.002
 
 
 def test_wu_window_e_is_small_at_3h_and_grows_by_16h():

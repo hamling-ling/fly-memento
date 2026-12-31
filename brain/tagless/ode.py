@@ -115,6 +115,12 @@ class Params:
     # "crtc": drive = Crtc. "crtc2": drive = Crtc^2.
     e_wu: bool = False
     e_wu_drive: str = "crtc"
+    # Wu E plus B replenishment. Off by default.
+    # Formation is also multiplied by the gate, so it slows as the gate closes.
+    # Replenishment from B starts only after E exceeds e_repl_half.
+    # A B block does not freeze the CRTC-phase drive.
+    e_wu_b: bool = False
+    e_repl_half: float = 0.15
 
     def copy(self, **kwargs) -> "Params":
         return replace(self, **kwargs)
@@ -261,13 +267,15 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
         state.G = _clip01(state.G + dt * (-state.G / p.tau_G + p.k_G * drive_g * (1.0 - state.G)))
         synth = 1.0 if p.protein_synthesis else 0.0
         rest = 0.0 if (cs + (state.D if reward else 0.0)) > 0.0 else 1.0
-        if p.e_wu:
+        if p.e_wu or p.e_wu_b:
             if p.e_wu_drive == "crtc":
                 drive_e = state.Crtc * rest
             elif p.e_wu_drive == "crtc2":
                 drive_e = state.Crtc * state.Crtc * rest
             else:
                 raise ValueError(p.e_wu_drive)
+            if p.e_wu_b:
+                drive_e *= gate
         elif p.e_delay:
             drive_e = gate * rest
         else:
@@ -299,8 +307,16 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
                 )
             else:
                 state.B = _clip01(state.B + dt * (-state.B / p.tau_B))
+                if p.e_wu_b:
+                    charge = p.k_crtc * gate * (1.0 - state.Crtc)
+                    if p.bx_slow:
+                        charge *= synth
+                    state.Crtc = _clip01(state.Crtc + dt * (charge - state.Crtc / p.tau_crtc))
             if p.bx_mode == "e":
-                d_e += p.k_EB * state.B * (1.0 - state.E)
+                repl = p.k_EB * state.B * (1.0 - state.E)
+                if p.e_wu_b:
+                    repl *= state.E / (state.E + p.e_repl_half)
+                d_e += repl
         state.E = max(0.0, state.E + dt * d_e)
         state.A = max(0.0, state.A + dt * (-state.A / p.tau_A + p.k_A * state.S - p.k_x_gate * gate * state.A))
         state.t += dt
@@ -399,13 +415,15 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
             raise ValueError(p.gate_drive)
         dG = -state.G / p.tau_G + p.k_G * drive_g * (1.0 - state.G)
         rest = 0.0 if u > 0.0 else 1.0
-        if p.e_wu:
+        if p.e_wu or p.e_wu_b:
             if p.e_wu_drive == "crtc":
                 drive_e = state.Crtc * rest
             elif p.e_wu_drive == "crtc2":
                 drive_e = state.Crtc * state.Crtc * rest
             else:
                 raise ValueError(p.e_wu_drive)
+            if p.e_wu_b:
+                drive_e *= gate
         elif p.e_delay:
             drive_e = gate * rest
         else:
@@ -418,6 +436,11 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
             d_in = 0.0 if _in_window(state.t, p.din_block) else state.Crtc
             if _in_window(state.t, p.b_block):
                 dB = -state.B / p.tau_B
+                if p.e_wu_b:
+                    charge = p.k_crtc * gate * (1.0 - state.Crtc)
+                    if p.bx_slow:
+                        charge *= synth
+                    dCrtc = charge - state.Crtc / p.tau_crtc
             else:
                 hill = 0.0
                 if state.B > 0.0:
@@ -438,7 +461,10 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
                     - leak
                 )
             if p.bx_mode == "e":
-                dE += p.k_EB * state.B * (1.0 - state.E)
+                repl = p.k_EB * state.B * (1.0 - state.E)
+                if p.e_wu_b:
+                    repl *= state.E / (state.E + p.e_repl_half)
+                dE += repl
         dL = 0.0
         dP = 0.0
     elif p.use_capacity:
