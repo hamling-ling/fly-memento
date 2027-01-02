@@ -1,0 +1,45 @@
+{
+  "baseline": {
+    "eligibility_1min": {
+      "spaced_L": 0.05808514899019157,
+      "massed_L": 0.10928416750319773,
+      "spaced_over_massed": 0.5315056180346706
+    },
+    "eligibility_20min_pulses": {
+      "spaced_L": 0.5095982551012436,
+      "massed_L": 0.4962908027676242,
+      "spaced_over_massed": 1.0268138201623096,
+      "spaced_avoid": 0.4956404312888619,
+      "massed_avoid": 0.49499298411835335
+    },
+    "mapped_1min_cs": {
+      "spaced_L": 0.5942755702610579,
+      "massed_L": 0.18739758117070507,
+      "spaced_over_massed": 3.1712019255985897,
+      "spaced_avoid": 0.6014963621265415,
+      "massed_avoid": 0.3131841521074035
+    }
+  },
+  "improved": {
+    "eligibility_1min": {
+      "spaced_L": 0.05808514899019157,
+      "massed_L": 0.10928416750319773,
+      "spaced_over_massed": 0.5315056180346706
+    },
+    "eligibility_20min_pulses": {
+      "spaced_L": 0.5095982551012436,
+      "massed_L": 0.4962908027676242,
+      "spaced_over_massed": 1.0268138201623096,
+      "spaced_avoid": 0.4956405237100845,
+      "massed_avoid": 0.4949931215800434
+    },
+    "mapped_1min_cs": {
+      "spaced_L": 0.5942755702610579,
+      "massed_L": 0.18739758117070507,
+      "spaced_over_massed": 3.1712019255985897,
+      "spaced_avoid": 0.6014966033125546,
+      "massed_avoid": 0.31318459846584923
+    }
+  },
+  "note": "Robot colour lasts 20 biological minutes and shocks arrive every 1.2 min. The fly ruler is a 1 min coincidence pulse. Mapping keeps the scheduled rest and replaces each robot cycle with that 1 min pulse."
+}

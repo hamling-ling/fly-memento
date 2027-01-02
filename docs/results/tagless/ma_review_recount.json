@@ -1,0 +1,12 @@
+{
+  "n_rows": 144,
+  "n_kd_b_pre_05": 16,
+  "n_kd_b_pre_15": 118,
+  "n_knockdown_05": 8,
+  "n_knockdown_15": 88,
+  "n_pass_05": 0,
+  "n_pass_15": 0,
+  "n_kd15_unpinned_7d": 44,
+  "n_kd15_ceil": 20,
+  "n_kd15_and_windows": 0
+}
