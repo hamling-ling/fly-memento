@@ -184,6 +184,46 @@ def test_delayed_saturating_m_is_off_by_default():
     assert scheme_params().tau_P == 90.0
 
 
+def test_saturating_s_is_off_by_default_and_caps_massed_s():
+    from sim.tagless.sweep_delayed_sat_m import _params
+
+    assert scheme_params().use_sat_s is False
+    job = {
+        "bx_mode": "e",
+        "gain": 0.0006,
+        "tau_crtc": 6 * 24 * 60,
+        "k_crtc": 0.001,
+        "k_in": 0.0004,
+        "k_self": 0.0003,
+        "bx_n": 4.0,
+        "tau_B": 4 * 24 * 60,
+        "bx_K": 0.3,
+        "bx_leak": 1e-5,
+        "e_wu_drive": "crtc2",
+        "tau_E": 2 * 24 * 60,
+        "k_E": 0.007,
+        "k_M": 0.03,
+        "tau_M": 120.0,
+        "k_A": 0.0015,
+        "tau_A": 36 * 60,
+        "tau_P": 30.0,
+        "M_max": 0.45,
+        "k_P": 1.0,
+        "use_sat_a": False,
+        "A_max": 1.0,
+    }
+    plain = run_protocol(massed_intervals(), params=_params(job), hold_min=0.0, dt=0.1, method="rk4")
+    capped = run_protocol(
+        massed_intervals(),
+        params=_params(job).copy(use_sat_s=True, S_max=1.0, k_S=4.0),
+        hold_min=0.0,
+        dt=0.1,
+        method="rk4",
+    )
+    assert plain["S"] > 5.0
+    assert capped["S"] <= 1.0 + 1e-9
+
+
 def test_wu_window_e_is_off_by_default():
     assert scheme_params().e_wu is False
     assert scheme_params().e_wu_b is False

@@ -129,6 +129,11 @@ class Params:
     M_max: float = 0.45
     # Saturating A. Off by default. Uses A_max only when this flag is on.
     use_sat_a: bool = False
+    # Saturating S. Off by default. When on, coincidence drives S with
+    # rate k_S and S cannot exceed S_max.
+    use_sat_s: bool = False
+    k_S: float = 1.0
+    S_max: float = 1.0
 
     def copy(self, **kwargs) -> "Params":
         return replace(self, **kwargs)
@@ -219,7 +224,11 @@ def step_synapse(state: SynapseState, dt: float, cs: float, params: Params, rewa
     else:
         maint = 0.0
 
-    state.S = max(0.0, state.S + dt * (-state.S / p.tau_S + cs + maint))
+    if p.use_sat_s:
+        room_s = max(0.0, 1.0 - state.S / p.S_max)
+        state.S = min(p.S_max, max(0.0, state.S + dt * (-state.S / p.tau_S + p.k_S * cs * room_s + maint)))
+    else:
+        state.S = max(0.0, state.S + dt * (-state.S / p.tau_S + cs + maint))
     if p.use_mtm:
         if p.use_delayed_m:
             state.Pm = max(0.0, state.Pm + dt * (-state.Pm / p.tau_Pm + p.k_Pm * state.S))
@@ -389,7 +398,11 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
     else:
         dU = 0.0
         dh = 0.0
-    dS = -state.S / p.tau_S + cs + maint
+    if p.use_sat_s:
+        room_s = max(0.0, 1.0 - state.S / p.S_max)
+        dS = -state.S / p.tau_S + p.k_S * cs * room_s + maint
+    else:
+        dS = -state.S / p.tau_S + cs + maint
     if p.use_mtm and p.use_delayed_m:
         dP_M = -state.Pm / p.tau_Pm + p.k_Pm * state.S
         room = 1.0 - state.Mtm / p.M_max
@@ -526,6 +539,8 @@ def _derivatives(state: SynapseState, cs: float, params: Params, reward: bool, b
 
 def _apply_bounds(state: SynapseState, params: Params) -> None:
     state.S = max(0.0, state.S)
+    if params.use_sat_s:
+        state.S = min(params.S_max, state.S)
     state.Mtm = max(0.0, state.Mtm)
     state.Pm = max(0.0, state.Pm)
     if params.use_delayed_m:

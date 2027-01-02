@@ -9,6 +9,15 @@ from brain.tagless.coding import KenyonCode
 from brain.tagless.ode import Params, approach_from_total, avoidance_from_total, baseline_params, scheme_params
 
 
+def _advance_s(state, dt, drive, maint, params):
+    """Advance S. The saturating form is off unless use_sat_s is set."""
+    if params.use_sat_s:
+        room = np.maximum(0.0, 1.0 - state / params.S_max)
+        nxt = state + dt * (-state / params.tau_S + params.k_S * drive * room + maint)
+        return np.minimum(params.S_max, np.maximum(0.0, nxt))
+    return np.maximum(0.0, state + dt * (-state / params.tau_S + drive + maint))
+
+
 class TaglessBrain:
     """Reduced mushroom body with tagless S x P memory.
 
@@ -102,7 +111,7 @@ class TaglessBrain:
             self.U = max(0.0, self.U + dt * ((-self.U + self.D) / 10.0))
             self.h = max(0.0, self.h + dt * (self.D / p.tau_h - self.h / p.h_decay))
             maint = p.kappa_m * self.D * (self.R_S / (self.R_S + p.s_half))
-            self.R_S = np.maximum(0.0, self.R_S + dt * (-self.R_S / p.tau_S + cs + maint))
+            self.R_S = _advance_s(self.R_S, dt, cs, maint, p)
             if p.use_mtm:
                 self.R_Mtm = np.maximum(0.0, self.R_Mtm + dt * (-self.R_Mtm / p.tau_M + p.k_M * self.R_S))
             # Literal reading: u = cs + D, with D shared across Kenyon cells.
@@ -112,7 +121,7 @@ class TaglessBrain:
             cs = drive_kc  # DAN = 1, KC is 0/1, so cs = KC x DAN
             # Three compartments see the same DAN in this connection.
             for c in range(C.N_COMPARTMENTS):
-                self.S[c] = np.maximum(0.0, self.S[c] + dt * (-self.S[c] / p.tau_S + cs))
+                self.S[c] = _advance_s(self.S[c], dt, cs, 0.0, p)
                 if p.use_mtm:
                     self.Mtm[c] = np.maximum(0.0, self.Mtm[c] + dt * (-self.Mtm[c] / p.tau_M + p.k_M * self.S[c]))
             s_drive = self.S.mean(axis=0)
@@ -125,7 +134,7 @@ class TaglessBrain:
                 decay = np.exp(-dt / C.TAU_E_ROBOT)
                 self.eligibility = self.eligibility * decay
             for c in range(C.N_COMPARTMENTS):
-                self.S[c] = np.maximum(0.0, self.S[c] + dt * (-self.S[c] / p.tau_S))
+                self.S[c] = _advance_s(self.S[c], dt, 0.0, 0.0, p)
                 if p.use_mtm:
                     self.Mtm[c] = np.maximum(0.0, self.Mtm[c] + dt * (-self.Mtm[c] / p.tau_M + p.k_M * self.S[c]))
             s_drive = self.S.mean(axis=0)
@@ -142,7 +151,7 @@ class TaglessBrain:
             self.U = max(0.0, self.U + dt * ((-self.U + self.D) / 10.0))
             self.h = max(0.0, self.h + dt * (self.D / p.tau_h - self.h / p.h_decay))
             maint = p.kappa_m * self.D * (self.R_S / (self.R_S + p.s_half))
-            self.R_S = np.maximum(0.0, self.R_S + dt * (-self.R_S / p.tau_S + maint))
+            self.R_S = _advance_s(self.R_S, dt, 0.0, maint, p)
             if p.use_mtm:
                 self.R_Mtm = np.maximum(0.0, self.R_Mtm + dt * (-self.R_Mtm / p.tau_M + p.k_M * self.R_S))
             self._supply(dt, self.R_S, np.full_like(self.R_S, self.D), reward=True)
