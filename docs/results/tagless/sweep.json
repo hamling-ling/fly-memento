@@ -1,0 +1,94 @@
+{
+  "baseline": {
+    "improved": false,
+    "n": 4000,
+    "seed": 20261225,
+    "dt": 0.1,
+    "ranges": {
+      "tau_S": [
+        15.0,
+        60.0
+      ],
+      "tau_Q": [
+        30.0,
+        180.0
+      ],
+      "tau_P": [
+        30.0,
+        180.0
+      ],
+      "k_pka": [
+        0.05,
+        0.8
+      ],
+      "k_C": [
+        0.025,
+        0.4
+      ],
+      "k_A": [
+        0.0005,
+        0.0045
+      ],
+      "k_L": [
+        0.006,
+        0.054
+      ],
+      "k_x": [
+        0.003,
+        0.03
+      ]
+    },
+    "minimal_frac": 0.62575,
+    "minimal_and_ratios_frac": 0.041,
+    "full_frac": 0.041,
+    "n_minimal": 2503,
+    "n_minimal_and_ratios": 164,
+    "n_full": 164
+  },
+  "improved": {
+    "improved": true,
+    "n": 4000,
+    "seed": 20261225,
+    "dt": 0.1,
+    "ranges": {
+      "tau_S": [
+        15.0,
+        60.0
+      ],
+      "tau_Q": [
+        30.0,
+        180.0
+      ],
+      "tau_P": [
+        30.0,
+        180.0
+      ],
+      "k_pka": [
+        0.05,
+        0.8
+      ],
+      "k_C": [
+        0.025,
+        0.4
+      ],
+      "k_A": [
+        0.0005,
+        0.0045
+      ],
+      "k_L": [
+        0.006,
+        0.054
+      ],
+      "k_x": [
+        0.003,
+        0.03
+      ]
+    },
+    "minimal_frac": 0.62575,
+    "minimal_and_ratios_frac": 0.041,
+    "full_frac": 0.03075,
+    "n_minimal": 2503,
+    "n_minimal_and_ratios": 164,
+    "n_full": 123
+  }
+}

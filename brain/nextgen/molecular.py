@@ -132,14 +132,15 @@ class Molecular:
         # only through beta, and (1-w) stops massed cycles from stacking w
         # above the spaced trace.
         raw = beta @ self.q
-        # Sustained PAM dopamine keeps supply coupled to already potentiated
-        # PAM synapses. The term is continuous and vanishes with dan_pam.
-        pam_rows = self.dan_of_comp == "PAM"
-        if np.any(pam_rows):
-            local = np.maximum(self.T[pam_rows], self.S[pam_rows]).mean(axis=0)
-            raw = raw + C.K_PAM_FB * _sat(dan_pam, 0.20) * local
         w_drive = raw / (raw + C.THETA_W)
-        self.w += dt / C.TAU_W_MIN * (-self.w + C.K_W * w_drive * (1.0 - self.w))
+        # Cell-wide supply maintenance. f_PAM is 0 when dan_pam is 0, so
+        # punishment does not use this term. The logistic form matches the tag.
+        f_pam = _sat(dan_pam, 0.20)
+        self.w += dt / C.TAU_W_MIN * (
+            -self.w
+            + C.K_W * w_drive * (1.0 - self.w)
+            + C.K_W_PAM * f_pam * self.w * (1.0 - self.w)
+        )
         np.clip(self.w, 0.0, 1.0, out=self.w)
 
         if self.chi_mode == "quiet":

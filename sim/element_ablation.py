@@ -95,13 +95,11 @@ class DiagnosticMolecular(Molecular):
             np.float32,
         )
         raw = beta @ self.q
-        pam_rows = self.dan_of_comp == "PAM"
-        if self.pam_maint and np.any(pam_rows):
-            local = np.maximum(self.T[pam_rows], self.S[pam_rows]).mean(axis=0)
-            raw = raw + C.K_PAM_FB * _sat(dan_pam, 0.20) * local
         w_drive = raw / (raw + C.THETA_W)
+        f_pam = _sat(dan_pam, 0.20) if self.pam_maint else 0.0
+        maint_w = C.K_W_PAM * f_pam * self.w * (1.0 - self.w)
         growth = C.K_W * w_drive if self.w_linear else C.K_W * w_drive * (1.0 - self.w)
-        self.w += dt / C.TAU_W_MIN * (-self.w + growth)
+        self.w += dt / C.TAU_W_MIN * (-self.w + growth + maint_w)
         np.clip(self.w, 0.0, 1.0, out=self.w)
 
         if self.chi_mode == "quiet":
